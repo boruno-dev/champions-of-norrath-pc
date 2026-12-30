@@ -1,0 +1,13 @@
+# Unattended path from boot into the game (see runtime/iop.c for the commands)
+6 start
+54 -
+until Start_New_Game 2
+30 -
+6 cross
+54 -
+until Internet_Game 2
+30 -
+6 cross
+54 -
+until Four_Players 2
+9000 -

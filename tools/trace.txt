@@ -1,0 +1,12 @@
+# functions whose calls are passed to ee_trace(): their text arguments feed the input script's "waittext"
+# (and are logged with CON_TRACE=1)
+fontPrint
+fontPrintCentered
+fontPrintCenteredu
+fontPrintWrapCentered
+fontPrintWrapCenteredu
+fontPrintWrapu
+fontPrintf
+fontPrintu
+# hudShowMsg
+# textGetString

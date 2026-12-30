@@ -1,0 +1,24 @@
+# Everything is left out unless it is listed here: the working folder also holds builds, logs, saves and data of the game.
+/*
+!/.gitignore
+!/.gitattributes
+!/README.md
+!/build.sh
+!/runtime/
+!/tools/
+!/server/
+!/tests/
+!/docs/
+!/data/
+/data/*
+!/data/functions.tsv
+!/data/jumps.tsv
+!/data/blocks.tsv
+!/vu/
+/vu/*
+!/vu/entries.txt
+!/vu0/
+/vu0/*
+!/vu0/entries.txt
+__pycache__/
+*.pyc
