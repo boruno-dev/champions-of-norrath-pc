@@ -1,4 +1,5 @@
 /* PC audio output for the SPU2 mixer: waveOut, 48 kHz stereo 16-bit, a few short buffers. */
+#ifdef _WIN32                                    /* Linux and macOS: sdl_main.c */
 #include <windows.h>
 #include <mmsystem.h>
 #include <stdint.h>
@@ -37,3 +38,4 @@ void plat_audio_write(const int16_t *s, int frames) {
         s += n * 2; frames -= n;
     }
 }
+#endif

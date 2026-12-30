@@ -1,5 +1,5 @@
 /* Voice between the players of a session: the Vita's microphone at 16 kHz. The microphone is only opened when it may be needed (key held, or "always on") */
-#if defined(__vita__) || defined(_WIN32)
+#ifndef CON_NONET
 #include "plat.h"
 #include "adpcm.h"
 #ifdef __vita__
@@ -13,7 +13,7 @@
 #define SPK_OPEN() sceAudioOutOpenPort(SCE_AUDIO_OUT_PORT_TYPE_VOICE, 256, 16000, SCE_AUDIO_OUT_MODE_MONO)
 #define SPK_CLOSE sceAudioOutReleasePort
 #define SPK_WRITE sceAudioOutOutput
-#else
+#elif defined _WIN32
 #include <windows.h>
 #include <mmsystem.h>
 #define DELAY(us) Sleep((us) / 1000)
@@ -31,6 +31,17 @@ static void SPK_CLOSE(int p) { (void)p; waveOutReset(W[1].o); for (int i = 0; i 
 static void SPK_WRITE(int p, const int16_t *s) {              /* returns when no more than three are waiting: 48 ms */
     (void)p; WAVEHDR *h = &W[1].h[W[1].at], *q = &W[1].h[(W[1].at + VB - 3) % VB]; for (int t = 0; t < 40 && !(h->dwFlags & q->dwFlags & WHDR_DONE); t++) WaitForSingleObject(W[1].ev, 25);
     memcpy(h->lpData, s, 512); h->dwFlags &= ~WHDR_DONE; waveOutWrite(W[1].o, h, sizeof *h); W[1].at = (W[1].at + 1) % VB; }
+#else
+#include <SDL.h>
+#define DELAY(us) SDL_Delay((us) / 1000)
+static SDL_AudioDeviceID vd[2];                               /* microphone, speaker: 256 samples at a time, 16 kHz */
+static int vopen(int mic) { SDL_AudioSpec w; SDL_memset(&w, 0, sizeof w); w.freq = 16000; w.format = AUDIO_S16SYS; w.channels = 1; w.samples = 256; vd[!mic] = SDL_OpenAudioDevice(NULL, mic, &w, NULL, 0); if (!vd[!mic]) return -1; SDL_PauseAudioDevice(vd[!mic], 0); return 0; }
+static int MIC_OPEN(void) { return vopen(1); }
+static int SPK_OPEN(void) { return vopen(0); }
+static void MIC_CLOSE(int p) { (void)p; SDL_CloseAudioDevice(vd[0]); }
+static void SPK_CLOSE(int p) { (void)p; SDL_CloseAudioDevice(vd[1]); }
+static int MIC_READ(int p, int16_t *s) { (void)p; for (int t = 0; SDL_GetQueuedAudioSize(vd[0]) < 512; t++) { if (t > 100) return -1; SDL_Delay(5); } return SDL_DequeueAudio(vd[0], s, 512) == 512 ? 0 : -1; }
+static void SPK_WRITE(int p, const int16_t *s) { (void)p; for (int t = 0; t < 200 && SDL_GetQueuedAudioSize(vd[1]) > 2 * 512; t++) SDL_Delay(5); SDL_QueueAudio(vd[1], s, 512); }      /* at most 48 ms wait */
 #endif
 #include <pthread.h>
 #include <string.h>

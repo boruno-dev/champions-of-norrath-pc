@@ -34,7 +34,10 @@ These are fixed, so no change can lock you out of a menu.
 
 ## Controller
 
-Any XInput controller (Xbox and compatible); it can be plugged in while the game runs. PlayStation controllers work through Steam Input.
+It can be plugged in while the game runs.
+
+- **Windows:** any XInput controller (Xbox and compatible). PlayStation controllers work through Steam Input.
+- **Linux and macOS:** every controller SDL 2 knows, Xbox and PlayStation ones among them.
 
 | Controller | PS2 | In play |
 |---|---|---|

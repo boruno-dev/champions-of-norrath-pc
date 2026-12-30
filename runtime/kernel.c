@@ -15,6 +15,12 @@
 #endif
 #include "kernel.h"
 #include "waits.h"
+#ifdef __vita__
+void pgo_dump(void) __attribute__((weak));
+#define PGO_DUMP() do { if (pgo_dump) pgo_dump(); } while (0)
+#else
+#define PGO_DUMP() ((void)0)
+#endif
 
 int k_verbose = 1;
 int ee_poll_budget = 4096;
@@ -749,7 +755,7 @@ static void *watchdog(void *p) {
     for (;;) {
         k_sleep_us(5000000);
         elapsed += 5;
-        if (exit_after && elapsed >= exit_after) { extern void pgo_dump(void) __attribute__((weak)); if (pgo_dump) pgo_dump(); fprintf(stderr, "[k] CON_EXIT_AFTER reached\n"); exit(0); }
+        if (exit_after && elapsed >= exit_after) { PGO_DUMP(); fprintf(stderr, "[k] CON_EXIT_AFTER reached\n"); exit(0); }
         R5900 *c = g_in_intr ? &g_ictx : &T[g_cur].ctx;
         uint32_t ra = (uint32_t)c->r[31], st = 0;
         const char *fn = ee_func_name(ra, &st);

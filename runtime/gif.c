@@ -2450,7 +2450,7 @@ static void *dj_main(void *arg) {
                           fprintf(stderr, "[piece1] %lu records of %lu entries, %lu split at the eye plane, %lu not now; recorded: %lu in one, own inputs %lu, mixed %lu, packets %lu, form %lu, matrices %lu; GS ring %u KB, capture ring %u KB, short laps %lu + %lu; chains in one walk %lu, too long %lu\n",
                               gp_sent, gp_ent, gp_split, gp_no, pbw[0], pbw[1], pbw[2], pbw[3], pbw[4], pbw[5], (uint32_t)(gsw_w - w0 - lap_sk[0]) >> 8, (unsigned)((djr_w - d0 - lap_sk[1]) >> 8), lap_n[0], lap_n[1], ow_n, ow_ovf); ow_n = ow_ovf = 0;
                           w0 = gsw_w; d0 = djr_w; gp_sent = gp_ent = gp_split = gp_no = 0; memset(pbw, 0, sizeof pbw); lap_n[0] = lap_n[1] = lap_sk[0] = lap_sk[1] = 0; } rp_stops = rp_dry[0] = rp_dry[1] = 0;
-#ifndef _WIN32
+#ifdef __vita__
                         { struct mallinfo mi = mallinfo(); static size_t top; if ((size_t)mi.arena > top) { top = (size_t)mi.arena;      /* (22 Dec) the C heap is 128 MB on the Vita */
                             fprintf(stderr, "[heap] %lu KB taken from the heap's 128 MB, %lu KB in use\n", (unsigned long)(mi.arena >> 10), (unsigned long)(mi.uordblks >> 10)); } }
 #endif

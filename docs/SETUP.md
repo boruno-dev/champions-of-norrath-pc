@@ -2,10 +2,10 @@
 
 ## 1. What you need
 
-- **Windows 10 or 11**, 64 bit, and a graphics card with OpenGL 3.0 or newer (any of the last twelve years)
+- **Windows 10 or 11, Linux or macOS**, 64 bit, and a graphics card with OpenGL 3.0 or newer (any of the last twelve years)
 - About **9 GB** of free space
 - **Your own copy of the game, USA version (SLUS-20565)**, and a DVD drive to read it
-- The port's program, **`con.exe`**. It contains translated game code, so there is none to download here: [build it from your own disc](BUILDING.md)
+- The port's program: **`con.exe`** (Windows), **`con`** (Linux) or **`Champions of Norrath.app`** (macOS). It contains translated game code, so there is none to download here: [build it from your own disc](BUILDING.md)
 
 ## 2. Read your disc
 
@@ -20,6 +20,8 @@ Open the image (double-click it in the Explorer) and copy the file **`SLUS_205.6
 Get-FileHash SLUS_205.65 -Algorithm MD5
 ```
 
+Linux: `md5sum SLUS_205.65`, macOS: `md5 SLUS_205.65`.
+
 The answer must be `720E3F4892E0E77EECEDF5A922829265`. Anything else is another version of the game and will not work.
 
 ## 3. Put the files together
@@ -28,12 +30,12 @@ One folder, anywhere you may write (not under *Program Files*):
 
 ```
 Champions of Norrath/
-    con.exe          the program
+    con.exe          the program (Linux: con, macOS: Champions of Norrath.app)
     SLUS_205.65      the file from your disc
     con.iso          your disc image, 8.3 GB
 ```
 
-Double-click `con.exe`. The game makes the rest itself: `settings.txt` (your settings), `memcard/` (your saves), `online.txt` (online settings) and
+Start the program (Linux: `./con` in that folder). The game makes the rest itself: `settings.txt` (your settings), `memcard/` (your saves), `online.txt` (online settings) and
 `log.txt` (what the last start did).
 
 ## 4. Settings
@@ -45,7 +47,7 @@ If a setting leaves you without a picture, delete `settings.txt`: the next start
 
 ## 5. Playing online (optional)
 
-- **Same network:** nothing to set up. One player hosts, the others see the session in the list. Windows asks once whether the program may use the network: allow it for private networks.
+- **Same network:** nothing to set up. One player hosts, the others see the session in the list. Windows and macOS ask once whether the program may use the network: allow it (Windows: for private networks).
 - **Over the internet:** the host's page shows whether the router opened the way.
 - **Every player needs the same build.**
 
@@ -57,7 +59,8 @@ Details: [ONLINE.md](ONLINE.md).
 |---|---|
 | "Two files of your own copy of the game have to lie beside this program" | `SLUS_205.65` or `con.iso` is missing or has another name (Windows may hide endings such as `.iso`) |
 | Later levels do not load | The image has only one layer: step 2 |
-| The controller does nothing | The game reads XInput controllers (Xbox and compatible). For PlayStation controllers, start the game through Steam with Steam Input on |
+| Linux: "libSDL2 ... cannot open" | SDL 2 is not installed: [BUILDING.md](BUILDING.md#you-need) |
+| The controller does nothing | On Windows the game reads XInput controllers (Xbox and compatible). For PlayStation controllers, start the game through Steam with Steam Input on |
 | Slow with a high internal resolution | Set *Internal Resolution* to 1x |
 | A session is not in the list | Not the same network, not the same build, or Windows' firewall |
 

@@ -45,7 +45,7 @@ that moves are blended between two steps.
 
 ## Controls
 
-Keyboard and mouse with free choice of keys, and XInput controllers with vibration, all at the same time. See [CONTROLS.md](CONTROLS.md).
+Keyboard and mouse with free choice of keys, and controllers with vibration, all at the same time. See [CONTROLS.md](CONTROLS.md).
 
 ## Online play
 

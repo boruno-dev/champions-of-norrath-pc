@@ -1,7 +1,11 @@
 /* conet.c as a library for tests/net_test.py */
 #include "../runtime/net/conet.h"
 #include <stdlib.h>
+#ifdef _WIN32
 #define X __declspec(dllexport)
+#else
+#define X
+#endif
 X Cn *t_new(void (*send)(void *, uint32_t, uint16_t, const uint8_t *, int), void (*rnd)(uint8_t *, size_t), int id) { Cn *c = malloc(sizeof *c); cn_init(c, (void *)(intptr_t)id, send, rnd); return c; }
 X void t_free(Cn *c) { free(c); }
 X void t_in(Cn *c, uint64_t now, uint32_t ip, uint16_t port, const uint8_t *b, int n) { uint8_t *m = malloc(n ? n : 1); for (int i = 0; i < n; i++) m[i] = b[i]; cn_input(c, now, ip, port, m, n); free(m); }

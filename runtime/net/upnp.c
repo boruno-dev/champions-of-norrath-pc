@@ -22,7 +22,7 @@ static void tmo(int s, int ms) { int us = ms * 1000; sceNetSetsockopt(s, SCE_NET
 static void sa(SA *a, uint32_t ip, int port) { memset(a, 0, sizeof *a); a->sin_len = sizeof *a; a->sin_family = SCE_NET_AF_INET; a->sin_port = sceNetHtons(port); a->sin_addr.s_addr = sceNetHtonl(ip); }
 #define SA_IP(a) sceNetNtohl((a)->sin_addr.s_addr)
 static uint32_t ms(void) { return (uint32_t)(sceKernelGetProcessTimeWide() / 1000); }
-#else
+#elif defined _WIN32
 #include <winsock2.h>
 #include <windows.h>
 typedef struct sockaddr_in SA;
@@ -38,6 +38,26 @@ static void tmo(int s, int m) { DWORD v = m; setsockopt(s, SOL_SOCKET, SO_RCVTIM
 static void sa(SA *a, uint32_t ip, int port) { memset(a, 0, sizeof *a); a->sin_family = AF_INET; a->sin_port = htons((u_short)port); a->sin_addr.s_addr = htonl(ip); }
 #define SA_IP(a) ntohl((a)->sin_addr.s_addr)
 static uint32_t ms(void) { return GetTickCount(); }
+#else
+#include <sys/types.h>
+#include <sys/socket.h>
+#include <sys/time.h>
+#include <netinet/in.h>
+#include <unistd.h>
+#include <time.h>
+typedef struct sockaddr_in SA;
+#define TCP() socket(AF_INET, SOCK_STREAM, 0)
+#define UDP() socket(AF_INET, SOCK_DGRAM, 0)
+#define CLOSE close
+#define SEND(s, b, n) send(s, b, n, 0)                         /* (SIGPIPE is ignored: sdl_main.c) */
+#define RECV(s, b, n) recv(s, b, n, 0)
+#define SENDTO(s, b, n, a) sendto(s, b, n, 0, (struct sockaddr *)(a), sizeof(SA))
+static int RECVFROM(int s, void *b, int n, SA *a) { socklen_t l = sizeof *a; return (int)recvfrom(s, b, n, 0, (struct sockaddr *)a, &l); }
+#define CONNECT(s, a) connect(s, (struct sockaddr *)(a), sizeof(SA))
+static void tmo(int s, int m) { struct timeval v = {m / 1000, m % 1000 * 1000}; setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &v, sizeof v); setsockopt(s, SOL_SOCKET, SO_SNDTIMEO, &v, sizeof v); }
+static void sa(SA *a, uint32_t ip, int port) { memset(a, 0, sizeof *a); a->sin_family = AF_INET; a->sin_port = htons((uint16_t)port); a->sin_addr.s_addr = htonl(ip); }
+#define SA_IP(a) ntohl((a)->sin_addr.s_addr)
+static uint32_t ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (uint32_t)((uint64_t)t.tv_sec * 1000 + t.tv_nsec / 1000000); }
 #endif
 #define BIG 65536
 uint32_t upnp_ssdp_ip = 0xeffffffau; int upnp_ssdp_port = 1900;    /* (tests: another place) */

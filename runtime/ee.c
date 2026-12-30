@@ -166,7 +166,11 @@ static uint8_t *ram_new(void) {
     if (!p) { fprintf(stderr, "[ee] no memory for main RAM\n"); exit(1); }
     return (uint8_t *)(((uintptr_t)p + 4095) & ~(uintptr_t)4095) + 0x10000;
 }
+#if defined(_WIN32) || defined(__vita__)
 int main(int argc, char **argv) {
+#else
+int con_main(int argc, char **argv) {                 /* on a thread of its own; main: sdl_main.c */
+#endif
     /* usage: con.exe <SLUS_205.65> <disc image .iso> [verbosity 0-2] */
 #ifdef __vita__
     const char *elf = "ux0:data/con/SLUS_205.65", *isop = "ux0:data/con/con.iso";

@@ -1,6 +1,6 @@
 # Online play
 
-Up to 4 players, one PC each. One of them is the host. PCs and PS Vitas can be in the same session when both have the same build (tested with the Vita version in an emulator).
+Up to 4 players, one PC each. One of them is the host. PCs (Windows, Linux, macOS) and PS Vitas can be in the same session when all have the same build.
 
 ## Host a session
 Start New Game -> Internet Game -> Create New Game. Make or import a hero, then set the session name, password (optional), 2 to 4 players,
@@ -19,7 +19,7 @@ from yours), players, a lock for a password, and the ping. Triangle joins by a t
 Without 1 and 2 only players on the same network can join.
 
 ## Chat
-T: write a message, Enter sends it. Hold G: talk, with the microphone Windows uses. Both keys can be changed. "Voice Chat" can also be always on or off.
+T: write a message, Enter sends it. Hold G: talk, with the system's standard microphone. Both keys can be changed. "Voice Chat" can also be always on or off.
 
 ## Security
 Everything between the PCs is encrypted (Monocypher); the password is never sent. Packets are checked before the game sees them, wrong passwords are rationed.

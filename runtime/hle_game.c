@@ -46,6 +46,8 @@ __attribute__((naked, noinline)) int ee_setjmp(uint32_t *b) {
 __attribute__((naked, noinline)) void ee_longjmp(uint32_t *b) {
     __asm__("ldmia r0!, {r4-r11, ip, lr}\n mov sp, ip\n vldmia r0, {d8-d15}\n mov r0, #1\n bx lr\n");
 }
+#elif defined __aarch64__
+jmp_buf ee_jb;
 #else
 void *ee_jb[8];
 #endif

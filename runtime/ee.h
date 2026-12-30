@@ -67,9 +67,16 @@ void ee_syscall(R5900 *c);
 int ee_setjmp(uint32_t *b) __attribute__((returns_twice)); void ee_longjmp(uint32_t *b) __attribute__((noreturn));
 extern uint32_t ee_jb[32];
 #else
+#ifdef __aarch64__                          /* no built-in one there */
+#include <setjmp.h>
+#define ee_setjmp(b) _setjmp(b)
+#define ee_longjmp(b) longjmp(b, 1)
+extern jmp_buf ee_jb;
+#else
 #define ee_setjmp(b) __builtin_setjmp(b)
 #define ee_longjmp(b) __builtin_longjmp(b, 1)
 extern void *ee_jb[8];
+#endif
 #endif
 void ee_break(R5900 *c);
 void ee_unimpl(R5900 *c, uint32_t addr, uint32_t word);

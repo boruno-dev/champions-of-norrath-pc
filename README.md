@@ -1,7 +1,7 @@
 # Champions of Norrath for PC
 
-A native Windows version of the PS2 game *Champions of Norrath* (2004), made by translating the game's PS2 program into C and giving it a new renderer,
-sound, input and online play. It is not an emulator: the game's own code runs as a Windows program.
+A native PC version of the PS2 game *Champions of Norrath* (2004) for Windows, Linux and macOS, made by translating the game's PS2 program into C and giving it a
+new renderer, sound, input and online play. It is not an emulator: the game's own code runs as a program of your system.
 
 ![A fight in 21:9](docs/images/hero.png)
 
@@ -24,7 +24,7 @@ sound, input and online play. It is not an emulator: the game's own code runs as
 ## Start here
 
 - **I want to play:** [Set it up on your PC](docs/SETUP.md), from the disc to the first start.
-- **I want to build it:** [Building](docs/BUILDING.md). One script makes the game code from your own disc.
+- **I want to build it:** [Building](docs/BUILDING.md) on Windows, Linux or macOS. One script makes the game code from your own disc, another the program.
 - **I want to know how it works:** [Decisions](docs/DECISIONS.md).
 
 ## Pictures
@@ -39,6 +39,12 @@ sound, input and online play. It is not an emulator: the game's own code runs as
 All pictures are the program's own output.
 
 ## State (30 December 2026)
+
+| System | |
+|---|---|
+| **Windows** | Built and played on Windows 11: the list below |
+| **Linux** | Built on Ubuntu 24.04 and run there with a software renderer: menus, levels, and online in one session with Windows, in step. Not yet played on a Linux desktop with a graphics card |
+| **macOS** | The code and the build script are there and compile for Apple's 64-bit ARM processors with Clang, but nobody has built or run it on a Mac yet. Reports are welcome |
 
 Tested on one Windows 11 PC:
 
@@ -59,19 +65,24 @@ Tested on one Windows 11 PC:
 
 | Folder | What |
 |---|---|
-| `runtime/` | The hand-written part: PS2 kernel, disc, sound, vector units, graphics, native versions of hot game functions, settings pages, window and input |
+| `runtime/` | The hand-written part: PS2 kernel, disc, sound, vector units, graphics, native versions of hot game functions, settings pages, window and input (Windows: `win_*.c`, Linux and macOS: `sdl_main.c`) |
 | `runtime/net/` | Online play: sessions, encryption, UPnP, voice |
 | `tools/` | The translators (PS2 code to C, vector unit microcode to C) and test tools |
 | `data/` | Addresses of the game's functions and jump tables |
 | `server/` | The optional list server for internet sessions |
 | `tests/` | Tests of the network code |
 
-The PS Vita version is in a [repository of its own](https://github.com/Bruno-Viana/champions-of-norrath-vita).
+The PS Vita version is in a [repository of its own](https://github.com/Bruno-Viana/champions-of-norrath-psvita).
+
+## Support the project
+
+The port is free. If you enjoy it and want to give something back, you can buy me a coffee: **[buymeacoffee.com/boruno](https://buymeacoffee.com/boruno)**.
+Donations are voluntary and for the work on the port: they buy no game files and no ready-made program.
 
 ## Legal
 
-This is a private fan project without any connection to the makers or owners of the game. *Champions of Norrath* and its names belong to their owners. Do not
-share disc images, the game's executable, the generated sources or programs made from them: they contain the game's code.
+This is a fan project without any connection to the makers or owners of the game. *Champions of Norrath* and its names belong to their owners. Do not
+ask for or share disc images, the game's executable, the generated sources or programs made from them: they contain the game's code.
 
 Third-party code: [Monocypher](runtime/net/LICENCE.md) (BSD-2-Clause or CC0).
 

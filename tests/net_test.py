@@ -5,7 +5,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 R = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 def build():
     o = os.path.join(tempfile.gettempdir(), "conr_net_%d.dll" % os.getpid())
-    subprocess.check_call(["gcc", "-O2", "-g", "-shared", "-o", o, R + "/tests/net_shim.c", R + "/runtime/net/conet.c", R + "/runtime/net/monocypher.c", "-static", "-fsanitize=undefined", "-fsanitize-undefined-trap-on-error"]); return C.CDLL(o)
+    subprocess.check_call(["gcc", "-O2", "-g", "-shared", "-o", o, R + "/tests/net_shim.c", R + "/runtime/net/conet.c", R + "/runtime/net/monocypher.c", *(["-static"] if os.name == "nt" else ["-fPIC"]), "-fsanitize=undefined", "-fsanitize-undefined-trap-on-error"]); return C.CDLL(o)
 L = build(); SEND = C.CFUNCTYPE(None, C.c_void_p, C.c_uint32, C.c_uint16, C.POINTER(C.c_uint8), C.c_int); RND = C.CFUNCTYPE(None, C.POINTER(C.c_uint8), C.c_size_t)
 L.t_new.restype = C.c_void_p
 def ipn(s): return struct.unpack(">I", bytes(map(int, s.split("."))))[0]

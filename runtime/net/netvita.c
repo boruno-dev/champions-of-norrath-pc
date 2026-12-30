@@ -1,5 +1,5 @@
 /* See plat.h. The Vita and Windows: the same code over a few names for the system's calls */
-#if defined(__vita__) || defined(_WIN32)
+#ifndef CON_NONET
 #include "plat.h"
 #include "upnp.h"
 #ifdef __vita__
@@ -11,7 +11,7 @@
 #include <psp2/kernel/rng.h>
 #include <psp2/ime_dialog.h>
 #include <psp2/common_dialog.h>
-#else
+#elif defined _WIN32
 #include <winsock2.h>
 #include <ws2tcpip.h>
 #include <windows.h>
@@ -20,6 +20,20 @@
 #include <bcrypt.h>
 #ifndef SIO_UDP_CONNRESET
 #define SIO_UDP_CONNRESET _WSAIOW(IOC_VENDOR, 12)
+#endif
+#else
+#include <sys/types.h>
+#include <sys/socket.h>
+#include <netinet/in.h>
+#include <netdb.h>
+#include <ifaddrs.h>
+#include <net/if.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <errno.h>
+#include <time.h>
+#ifdef __APPLE__
+#include <sys/random.h>
 #endif
 #endif
 #include <pthread.h>
@@ -49,7 +63,7 @@ static int own_ip(uint32_t *ip, uint32_t *mk) {               /* 0: connected */
 }
 static void net_start(void) { static uint8_t mem[256 * 1024] __attribute__((aligned(64))); SceNetInitParam p = {mem, sizeof mem, 0};
     int m = sceSysmoduleLoadModule(SCE_SYSMODULE_NET), a = sceNetInit(&p), b = sceNetCtlInit(); fprintf(stderr, "[net] module %x init %x ctl %x\n", m, a, b); }
-#else
+#elif defined _WIN32
 #define F_SET "online.txt"
 typedef struct sockaddr_in SA;
 #define CLOCK_MS() GetTickCount64()
@@ -79,6 +93,30 @@ static int own_ip(uint32_t *ip, uint32_t *mk) {               /* the network the
     free(l); return best ? 0 : -1;
 }
 static void net_start(void) { WSADATA w; fprintf(stderr, "[net] winsock %d\n", WSAStartup(MAKEWORD(2, 2), &w)); }
+#else
+#define F_SET "online.txt"
+typedef struct sockaddr_in SA;
+static uint64_t CLOCK_MS(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (uint64_t)t.tv_sec * 1000 + t.tv_nsec / 1000000; }
+#define SLEEP_US(us) usleep(us)
+#define RANDOM(b, k) (getentropy(b, k) == 0)
+#define SOCK_CLOSE close
+#define SA_IP(a) ntohl((a).sin_addr.s_addr)
+#define SA_PORT(a) ntohs((a).sin_port)
+static void addr(SA *a, uint32_t ip, uint16_t port) { memset(a, 0, sizeof *a); a->sin_family = AF_INET; a->sin_port = htons(port); a->sin_addr.s_addr = htonl(ip); }
+static int sock_new(void) { int s = socket(AF_INET, SOCK_DGRAM, 0), one = 1; if (s < 0) return -1; fcntl(s, F_SETFL, fcntl(s, F_GETFL, 0) | O_NONBLOCK); fcntl(s, F_SETFD, FD_CLOEXEC); setsockopt(s, SOL_SOCKET, SO_BROADCAST, &one, sizeof one); return s; }
+static int sock_bind(int s, SA *a) { const char *e = getenv("CON_NETBIND"); uint32_t ip; uint16_t q; if (e && !np_addr(e, &ip, &q)) a->sin_addr.s_addr = htonl(ip); return !bind(s, (struct sockaddr *)a, sizeof *a); }
+static void sock_send(int s, SA *a, const uint8_t *b, int n) { sendto(s, b, n, 0, (struct sockaddr *)a, sizeof *a); }
+static int sock_recv(int s, SA *a, uint8_t *b, int max) { socklen_t l = sizeof *a; int r = (int)recvfrom(s, b, max, 0, (struct sockaddr *)a, &l); return r >= 0 ? r : errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR || errno == ECONNREFUSED ? -1 : -2; }
+static int name_ip(const char *h, uint32_t *ip) { struct addrinfo w = {0}, *r = NULL; w.ai_family = AF_INET; w.ai_socktype = SOCK_DGRAM; if (getaddrinfo(h, NULL, &w, &r) || !r) return -1; *ip = ntohl(((struct sockaddr_in *)r->ai_addr)->sin_addr.s_addr); freeaddrinfo(r); return 0; }
+static int own_ip(uint32_t *ip, uint32_t *mk) {               /* the network the way to the internet goes over (connect only asks the system for it: nothing is sent); without one the first that is up */
+    uint32_t want = 0; int best = 0, s = socket(AF_INET, SOCK_DGRAM, 0); SA a; socklen_t l = sizeof a; struct ifaddrs *all = NULL;
+    if (s >= 0) { addr(&a, 0x01010101u, 53); if (!connect(s, (struct sockaddr *)&a, sizeof a) && !getsockname(s, (struct sockaddr *)&a, &l)) want = SA_IP(a); close(s); }
+    if (getifaddrs(&all)) return -1;
+    for (struct ifaddrs *i = all; i; i = i->ifa_next) { if (!i->ifa_addr || !i->ifa_netmask || i->ifa_addr->sa_family != AF_INET || !(i->ifa_flags & IFF_UP) || (i->ifa_flags & IFF_LOOPBACK)) continue;
+        uint32_t x = ntohl(((struct sockaddr_in *)i->ifa_addr)->sin_addr.s_addr); int g = x == want ? 2 : 1; if (g <= best) continue; best = g; *ip = x; *mk = ntohl(((struct sockaddr_in *)i->ifa_netmask)->sin_addr.s_addr); }
+    freeifaddrs(all); return best ? 0 : -1;
+}
+static void net_start(void) {}
 #endif
 Cn *np; NpSet np_set; uint32_t np_ip; int np_port; volatile int np_inet, np_up, np_srv; uint32_t np_upip; int np_upport;
 static pthread_mutex_t mx = PTHREAD_MUTEX_INITIALIZER; static int sk = -1; static volatile int run; static pthread_t th, wk; static uint32_t mask_bc;

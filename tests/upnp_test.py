@@ -1,7 +1,7 @@
 """pretend routers for runtime/net/upnp.c (nothing leaves this PC)"""
 import os, random, re, socket, subprocess, sys, tempfile, threading
 R = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."); X = os.path.join(tempfile.gettempdir(), "upnp_test_%d.exe" % os.getpid())
-subprocess.check_call(["gcc", "-O1", "-g", "-Wall", "-Wextra", "-o", X, R + "/tests/upnp_test.c", R + "/runtime/net/upnp.c", "-lws2_32", "-static", "-fsanitize=undefined", "-fsanitize-undefined-trap-on-error"])
+subprocess.check_call(["gcc", "-O1", "-g", "-Wall", "-Wextra", "-o", X, R + "/tests/upnp_test.c", R + "/runtime/net/upnp.c", *(["-lws2_32", "-static"] if os.name == "nt" else []), "-fsanitize=undefined", "-fsanitize-undefined-trap-on-error"])
 def router(ppp=False, absolute=False, used=(), permanent=False, ip="50.1.2.3", junk=None, evil=False, deny=False):
     u = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); u.bind(("127.0.0.1", 0)); t = socket.socket(); t.bind(("127.0.0.1", 0)); t.listen(9); log = []; port = t.getsockname()[1]
     svc = "urn:schemas-upnp-org:service:WAN%sConnection:1" % ("PPP" if ppp else "IP")

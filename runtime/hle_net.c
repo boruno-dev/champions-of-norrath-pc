@@ -8,7 +8,7 @@
 #include <stdlib.h>
 #include <stdarg.h>
 #include "ee.h"
-#if defined(__vita__) || defined(_WIN32)
+#ifndef CON_NONET
 #include "net/plat.h"
 #include "net/gamepkt.h"
 #define NB 0x333130u                                          /* the block */

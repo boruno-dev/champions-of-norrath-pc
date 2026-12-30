@@ -1,7 +1,7 @@
 # Decisions of the PC version
 
-This version shares its core with the [PS Vita port](https://github.com/Bruno-Viana/champions-of-norrath-vita), where the PS2 program is translated to C, its libraries
-are replaced and its vector programs run as native code. The decisions behind that are in that repository's `docs/DECISIONS.md`. This page has what is
+This version shares its core with the [PS Vita port](https://github.com/Bruno-Viana/champions-of-norrath-psvita), where the PS2 program is translated to C, its libraries
+are replaced and its vector programs run as native code. This page has what is
 special to the PC.
 
 | Question | Decision | Why |
@@ -17,7 +17,9 @@ special to the PC.
 | Letters | Made finer once, when the game's letter texture comes by | The letters are stored at half width, in two copies of half height (one for each set of lines). Weaving the copies and cutting edges at half brightness gives clean letters at any size, without a new font and without work per picture |
 | Menu keys | Fixed; only the keys in play can be changed | Nobody can lock themselves out of the page that would repair it |
 | Settings pages | In the game's own menu system | They look and work like the rest, with the controller too |
-| Compiler | GCC, `-O1` for the game code, `-O3` for the runtime | `-O3` and AVX2 for the drawing code brought about 3 % and were dropped |
+| Linux and macOS | SDL 2 for window, sound and controllers in one file (`runtime/sdl_main.c`); Windows keeps its own | One file serves both, and a Windows build needs no library. macOS lets only the first thread touch windows, so there the first thread does only that and the game runs on another |
+| The same results on every processor | No fused multiply-add, `char` with a sign, no NEON on 64-bit ARM | Online play compares the state of all machines; one different last digit ends the session |
+| Compiler | GCC (macOS: Clang), `-O1` for the game code, `-O3` for the runtime | `-O3` and AVX2 for the drawing code brought about 3 % and were dropped |
 
 ## Bugs worth knowing
 

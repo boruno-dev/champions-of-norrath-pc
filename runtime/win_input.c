@@ -1,15 +1,21 @@
-/* The PC version's settings file, keyboard, mouse and controller.
+/* The PC version's settings file, keyboard, mouse and controller (Linux and macOS: the system's side of them is in sdl_main.c).
  * In play every action has its own key (Options -> PC Settings... -> Keyboard and Mouse); in menus the keys are fixed: WASD / arrows / wheel move, left
  * button / Enter / Space accept, right button / Esc / Backspace go back, Q and E the tabs, F and R the two other buttons, 1 and 3 L2 / R2.
  * A controller (XInput) works beside them all the time; what its buttons do is changed on the game's own Controls page.
  * CON_KEYTEST=<file>: tests: lines "<vblank> + <key>", "- <key>", "m <dx> <dy>" (a key: a name as in settings.txt) */
+#ifdef _WIN32
 #include <windows.h>
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
 #include "gs.h"
 #include "pc.h"
+#ifndef _WIN32
+#include <pthread.h>
+#include "sdl_keys.h"
+#endif
 #include <math.h>
 
 PcCfg pc_cfg; volatile int pc_bind, pc_apply, pc_play, pc_focused; int pc_desk_w = 1280, pc_desk_h = 720;
@@ -27,6 +33,10 @@ static const struct { uint16_t k; const char *n; } names[] = {{VK_LBUTTON, "Left
     {VK_BACK, "Backspace"}, {VK_TAB, "Tab"}, {VK_RETURN, "Enter"}, {VK_ESCAPE, "Esc"}, {VK_SPACE, "Space"}, {VK_PRIOR, "Page Up"}, {VK_NEXT, "Page Down"}, {VK_END, "End"}, {VK_HOME, "Home"}, {VK_LEFT, "Left"}, {VK_UP, "Up"},
     {VK_RIGHT, "Right"}, {VK_DOWN, "Down"}, {VK_INSERT, "Insert"}, {VK_DELETE, "Delete"}, {VK_LSHIFT, "Left Shift"}, {VK_RSHIFT, "Right Shift"}, {VK_LCONTROL, "Left Ctrl"}, {VK_RCONTROL, "Right Ctrl"}, {VK_LMENU, "Left Alt"},
     {VK_RMENU, "Right Alt"}, {VK_CAPITAL, "Caps Lock"}, {VK_PAUSE, "Pause"}, {VK_MULTIPLY, "Num *"}, {VK_ADD, "Num +"}, {VK_SUBTRACT, "Num -"}, {VK_DECIMAL, "Num ."}, {VK_DIVIDE, "Num /"}};
+#ifndef _WIN32
+#define MAPVK_VK_TO_CHAR 2
+static int MapVirtualKeyA(int k, int how) { (void)how; for (unsigned i = 0; i < sizeof vk_sign / sizeof *vk_sign; i++) if (vk_sign[i].vk == k) return vk_sign[i].ch; return 0; }
+#endif
 const char *pc_keyname(int k) {
     static char b[8][16]; static int n; char *o = b[n++ & 7];
     if (!k) return "none";
@@ -70,9 +80,16 @@ void pc_save(void) {
 float pc_aspect(void) { float a = (float)pc_cfg.w / pc_cfg.h; return a < 4.0f / 3 ? 4.0f / 3 : a; }
 
 /* ---- what is down. The window's thread writes, the game's thread reads once a frame; a tap between two reads still counts (hit) */
-static CRITICAL_SECTION cs; static int cs_ok; static uint8_t down[258], hit[258], mute[258]; static int mdx, wheel_t[2];
+static uint8_t down[258], hit[258], mute[258]; static int mdx, wheel_t[2];
+#ifdef _WIN32
+static CRITICAL_SECTION cs; static int cs_ok;
 static void lock(void) { if (!cs_ok) { InitializeCriticalSection(&cs); cs_ok = 1; } EnterCriticalSection(&cs); }
 static void unlock(void) { LeaveCriticalSection(&cs); }
+#else
+static pthread_mutex_t cs = PTHREAD_MUTEX_INITIALIZER;
+static void lock(void) { pthread_mutex_lock(&cs); }
+static void unlock(void) { pthread_mutex_unlock(&cs); }
+#endif
 /* text entry (sessions, chat): what the Vita's keyboard does there */
 volatile int ime_on; static char ime_s[256], ime_title[64]; static int ime_max, ime_num, ime_res; static const char *ime_test;
 int ime_open(const char *title, const char *text, int max, int number) {
@@ -92,7 +109,12 @@ static void ime_char(int ch) {
     size_t n = strlen(ime_s);
     if (ch == 13) ime_res = 1; else if (ch == 27) ime_res = -1; else if (ch == 8) { if (n) ime_s[n - 1] = 0; }
     else if (ch == 22) {                                      /* Ctrl+V: addresses */
-        if (OpenClipboard(NULL)) { HANDLE h = GetClipboardData(CF_TEXT); const char *p = h ? GlobalLock(h) : NULL; for (; p && *p && *p != '\r' && *p != '\n'; p++) if (*p >= 32 && *p < '{') ime_char(*p); if (p) GlobalUnlock(h); CloseClipboard(); } }
+#ifdef _WIN32
+        if (OpenClipboard(NULL)) { HANDLE h = GetClipboardData(CF_TEXT); const char *p = h ? GlobalLock(h) : NULL; for (; p && *p && *p != '\r' && *p != '\n'; p++) if (*p >= 32 && *p < '{') ime_char(*p); if (p) GlobalUnlock(h); CloseClipboard(); }
+#else
+        char *c = sdl_clip(); for (const char *p = c; p && *p && *p != '\r' && *p != '\n'; p++) if (*p >= 32 && *p < '{') ime_char(*p); free(c);
+#endif
+    }
     else if (ch >= 32 && ch < '{' && (int)n < ime_max) { ime_s[n] = (char)ch; ime_s[n + 1] = 0; }
 }
 static void set(int k, int on) {
@@ -103,6 +125,8 @@ static void set(int k, int on) {
     if (on && !down[k] && !mute[k]) hit[k] = 1;
     down[k] = on && k < WUP; if (!on) mute[k] = 0;
 }
+static void wheel(int d) { int k = d > 0 ? WUP : WDN; set(k, 1); if (wheel_t[k - WUP] < 24) wheel_t[k - WUP] += 6; }
+#ifdef _WIN32
 #define A2 (sizeof(RAWINPUT) + 64)
 void pc_msg(unsigned m, uint64_t wp, int64_t lp) {
     lock();
@@ -117,14 +141,21 @@ void pc_msg(unsigned m, uint64_t wp, int64_t lp) {
     case WM_RBUTTONDOWN: set(VK_RBUTTON, 1); break; case WM_RBUTTONUP: set(VK_RBUTTON, 0); break;
     case WM_MBUTTONDOWN: set(VK_MBUTTON, 1); break; case WM_MBUTTONUP: set(VK_MBUTTON, 0); break;
     case WM_XBUTTONDOWN: set(HIWORD(wp) == 1 ? VK_XBUTTON1 : VK_XBUTTON2, 1); break; case WM_XBUTTONUP: set(HIWORD(wp) == 1 ? VK_XBUTTON1 : VK_XBUTTON2, 0); break;
-    case WM_MOUSEWHEEL: { int d = (short)HIWORD(wp), k = d > 0 ? WUP : WDN; set(k, 1); if (wheel_t[k - WUP] < 24) wheel_t[k - WUP] += 6; break; }
+    case WM_MOUSEWHEEL: wheel((short)HIWORD(wp)); break;
     case WM_INPUT: { static union { RAWINPUT r; uint8_t b[A2]; } u; UINT n = sizeof u; if (GetRawInputData((HRAWINPUT)lp, RID_INPUT, &u, &n, sizeof(RAWINPUTHEADER)) != (UINT)-1 && u.r.header.dwType == RIM_TYPEMOUSE && !(u.r.data.mouse.usFlags & MOUSE_MOVE_ABSOLUTE)) mdx += u.r.data.mouse.lLastX; break; }
     }
     unlock();
 }
+#else
+void pc_ev_key(int vk, int on, int repeat) { lock(); if (ime_on == 1) { if (!on) down[vk & 255] = 0; } else if (!on || !repeat) set(vk, on); unlock(); }
+void pc_ev_char(int ch) { lock(); if (ime_on == 1 && !ime_res) ime_char(ch); unlock(); }
+void pc_ev_wheel(int d) { lock(); wheel(d); unlock(); }
+void pc_ev_mouse(int dx) { lock(); mdx += dx; unlock(); }
+#endif
 void pc_focus(int on) { lock(); pc_focused = on; memset(down, 0, sizeof down); memset(hit, 0, sizeof hit); memset(mute, 0, sizeof mute); mdx = 0; unlock(); }
 
 /* ---- controllers */
+#ifdef _WIN32
 typedef struct { WORD wButtons; BYTE bLeftTrigger, bRightTrigger; SHORT sThumbLX, sThumbLY, sThumbRX, sThumbRY; } XPad;
 typedef struct { DWORD dwPacketNumber; XPad Gamepad; } XState;
 static DWORD (WINAPI *xget)(DWORD, XState *); static DWORD (WINAPI *xset)(DWORD, WORD *); static int xslot = -1;
@@ -150,6 +181,10 @@ void pc_rumble(int s, int b) {
     if (!xset || xslot < 0 || (s == ls && b == lb)) return;
     ls = s; lb = b; WORD v[2] = {(WORD)(b * 257), (WORD)(s ? 0xa000 : 0)}; xset(xslot, v);
 }
+#else
+static uint16_t controller(uint8_t st[4]) { uint16_t b = 0; return sdl_pad(&b, st) ? b : 0; }
+void pc_rumble(int s, int b) { sdl_rumble(s, b); }
+#endif
 
 static void keytest(void) {
     static FILE *f; static int init; static unsigned at; static char op, arg[32]; static int have; if (!init) { init = 1; const char *e = getenv("CON_KEYTEST"); if (e) f = fopen(e, "r"); if (f) pc_focused = 1; }

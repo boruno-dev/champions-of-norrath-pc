@@ -13,7 +13,7 @@ const char *pc_keyname(int k);
 extern volatile int pc_bind;                          /* 1 + the action that waits for its new key; 0 none */
 extern volatile int pc_apply;                         /* the window is to follow pc_cfg (done by the thread that owns it) */
 float pc_aspect(void);                                /* the picture's shape, at least 4:3 */
-void pc_msg(unsigned m, uint64_t wp, int64_t lp);     /* window messages: keys, mouse */
+void pc_msg(unsigned m, uint64_t wp, int64_t lp);     /* window messages: keys, mouse (Windows; else sdl_keys.h) */
 void pc_focus(int on); extern volatile int pc_play, pc_focused;
 int pc_tap(int a), pc_held(int a);                    /* A_WRITE, A_TALK */
 void pc_rumble(int small_, int big);

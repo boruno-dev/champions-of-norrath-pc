@@ -4,22 +4,41 @@ The repository has no game code. One script makes it from your own `SLUS_205.65`
 
 ## You need
 
-- Windows 10 or 11, 64 bit
+On every system:
+
 - **Your `SLUS_205.65`**, MD5 `720e3f4892e0e77eecedf5a922829265` ([how to get it](SETUP.md#2-read-your-disc))
 - **Python 3.10 or newer**, nothing to install besides
-- **GCC for Windows (MinGW-w64)**, for example [WinLibs](https://winlibs.com) (UCRT, POSIX threads), its `bin` folder in `PATH`
-- **Git Bash** (comes with [Git for Windows](https://git-scm.com))
 - About 2 GB of free space
+
+**Windows 10 or 11, 64 bit:**
+
+- **GCC for Windows (MinGW-w64)**, for example [WinLibs](https://winlibs.com) (UCRT, POSIX threads), its `bin` folder in `PATH`
+- **Git Bash** (comes with [Git for Windows](https://git-scm.com)): type the commands below in it
+
+**Linux, 64 bit:** a C compiler and SDL 2 with its developer files
+
+```bash
+sudo apt install build-essential libsdl2-dev                # Debian, Ubuntu, Mint
+sudo dnf install gcc SDL2-devel mesa-libGL-devel            # Fedora
+sudo pacman -S base-devel sdl2-compat mesa                  # Arch
+```
+
+**macOS:** Apple's compiler and SDL 2, for example from [Homebrew](https://brew.sh)
+
+```bash
+xcode-select --install
+brew install sdl2
+```
 
 ## 1. Make the game code
 
-In Git Bash, in this folder:
+In this folder (on Windows `python` and `C:/path/to/...`):
 
 ```bash
-python tools/generate.py C:/path/to/SLUS_205.65
+python3 tools/generate.py path/to/SLUS_205.65
 ```
 
-It checks the file, takes the vector-unit programs out of it, and writes about 270 MB of C to `out/` and `out_abi/`: about 12 minutes.
+It checks the file, takes the vector-unit programs out of it, and writes about 270 MB of C to `out/` and `out_abi/`: about 6 to 12 minutes.
 
 ## 2. Build
 
@@ -27,10 +46,19 @@ It checks the file, takes the vector-unit programs out of it, and writes about 2
 ./build.sh 8
 ```
 
-8 is the number of compilers at once; take your number of processor threads. The result is `build/con.exe`, one file that needs nothing else but
-[the two files of the game](SETUP.md#3-put-the-files-together). After a change in `runtime/`, the same command compiles only that part again.
+8 is the number of compilers at once; take your number of processor threads. The script sees which system it runs on:
 
-From a console it also takes the two files as arguments: `build/con.exe path/to/SLUS_205.65 path/to/con.iso`.
+| System | Result | It also needs |
+|---|---|---|
+| Windows | `build/con.exe` | nothing |
+| Linux | `build/con` | SDL 2, installed |
+| macOS | `build/Champions of Norrath.app` | SDL 2, installed (Homebrew) |
+
+And always [the two files of the game](SETUP.md#3-put-the-files-together) beside it. After a change in `runtime/`, the same command compiles only that part again.
+
+The app is signed only for the Mac it was built on. Every player builds their own.
+
+From a console it also takes the two files as arguments: `build/con.exe path/to/SLUS_205.65 path/to/con.iso` (Linux: `build/con ...`).
 
 ## What the first script does
 

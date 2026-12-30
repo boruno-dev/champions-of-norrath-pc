@@ -30,8 +30,15 @@
 #include <vitaGL.h>
 #define GLFN(ret, name, args)
 #else
+#ifdef _WIN32
 #include <windows.h>
 #include <GL/gl.h>
+#else
+#include <SDL_opengl.h>
+#ifndef APIENTRY
+#define APIENTRY
+#endif
+#endif
 typedef char GLchar;
 #define GL_FRAGMENT_SHADER 0x8B30
 #define GL_VERTEX_SHADER 0x8B31
@@ -524,7 +531,7 @@ typedef struct { uint32_t key; GLuint prog; GLint vp, tex, texscale, texorg, tex
 #define MAX_PROG 512
 static Prog progs[MAX_PROG]; static int nprogs;
 static GLuint blit_prog, copy_prog; static GLint blit_tex;
-#ifdef _WIN32
+#ifndef __vita__
 static GLuint down_prog; static GLint down_px;
 #endif
 
@@ -542,7 +549,7 @@ static GLuint compile(GLenum type, const char *hdr, const char *src) {
     if (!ok) { char log[2048]; glGetShaderInfoLog(s, sizeof log, NULL, log); fprintf(stderr, "[gl] shader compile failed:\n%s\n%s", log, hdr); exit(3); }
     return s;
 }
-static GLuint link(GLuint vs, GLuint fs, const char *vs_src) {
+static GLuint link_prog(GLuint vs, GLuint fs, const char *vs_src) {
     static const char *attr[7] = {"a_pos", "a_col", "a_stq", "a_fog", "a_nrm", "a_uv", "a_bi"};   /* the last three: K_MESH */
     GLuint p = glCreateProgram();
     glAttachShader(p, vs); glAttachShader(p, fs);
@@ -574,9 +581,9 @@ static Prog *get_prog(uint32_t key) {
 #ifdef __vita__
     static GLuint vs_meshes[2]; GLuint vs_mesh = 0;
     if (key & K_MESH) { int pl = (key & K_PLIT) != 0; if (!vs_meshes[pl]) vs_meshes[pl] = compile(GL_VERTEX_SHADER, pl ? GLSL_HDR "#define PLIT\n" : GLSL_HDR, vs_mesh_src); vs_mesh = vs_meshes[pl]; }
-    if (key & K_MESH) p->prog = link(vs_mesh, compile(GL_FRAGMENT_SHADER, hdr, fs_body), vs_mesh_src); else
+    if (key & K_MESH) p->prog = link_prog(vs_mesh, compile(GL_FRAGMENT_SHADER, hdr, fs_body), vs_mesh_src); else
 #endif
-    p->prog = link(vs_main, compile(GL_FRAGMENT_SHADER, hdr, fs_body), vs_src);
+    p->prog = link_prog(vs_main, compile(GL_FRAGMENT_SHADER, hdr, fs_body), vs_src);
 #define U(f, n) p->f = glGetUniformLocation(p->prog, n)
     U(vp, "u_vp"); U(tex, "u_tex"); U(texscale, "u_texscale"); U(texorg, "u_texorg"); U(texinv, "u_texinv"); U(region, "u_region");
     U(aref, "u_aref"); U(fix, "u_fix"); U(ta0, "u_ta0"); U(ta1, "u_ta1"); U(fogcol, "u_fogcol"); U(sc, "u_sc");
@@ -1313,7 +1320,7 @@ static void exec_op(GCmd *c) {
         glBindTexture(GL_TEXTURE_2D, tex_name[id]);
         glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
         while (glGetError() != GL_NO_ERROR) {}
-#ifdef _WIN32
+#ifndef __vita__
         { static int to = -1; static unsigned n; if (to < 0) to = getenv("CON_TEXOUT") != NULL;      /* CON_TEXOUT=1: tests: every texture as it comes, frames/t*.bmp (alpha beside it) */
           if (to && c->w * c->h <= 1 << 20) { extern void disp_write_bmp(const char *, const uint32_t *, int, int); uint32_t h = 2166136261u, *o = malloc((size_t)c->w * c->h * 8); char f[80];
             for (int i = 0; i < c->w * c->h; i++) h = (h ^ c->px[i]) * 16777619u;
@@ -1407,12 +1414,12 @@ static void *render_main(void *arg) {
     for (int i = 0; i < 4; i++) glEnableVertexAttribArray(i);
     glBindBuffer(GL_ARRAY_BUFFER, 0);
     glActiveTexture(GL_TEXTURE0);
-    blit_prog = link(compile(GL_VERTEX_SHADER, GLSL_HDR, blit_vs), compile(GL_FRAGMENT_SHADER, GLSL_HDR, blit_fs), blit_vs);
+    blit_prog = link_prog(compile(GL_VERTEX_SHADER, GLSL_HDR, blit_vs), compile(GL_FRAGMENT_SHADER, GLSL_HDR, blit_fs), blit_vs);
     blit_tex = glGetUniformLocation(blit_prog, "u_tex");
-    copy_prog = link(compile(GL_VERTEX_SHADER, GLSL_HDR, blit_vs), compile(GL_FRAGMENT_SHADER, GLSL_HDR, copy_fs), blit_vs);
+    copy_prog = link_prog(compile(GL_VERTEX_SHADER, GLSL_HDR, blit_vs), compile(GL_FRAGMENT_SHADER, GLSL_HDR, copy_fs), blit_vs);
     glUseProgram(blit_prog); glUniform1i(blit_tex, 0);
-#ifdef _WIN32
-    down_prog = link(compile(GL_VERTEX_SHADER, GLSL_HDR, blit_vs), compile(GL_FRAGMENT_SHADER, GLSL_HDR, down_fs), blit_vs);
+#ifndef __vita__
+    down_prog = link_prog(compile(GL_VERTEX_SHADER, GLSL_HDR, blit_vs), compile(GL_FRAGMENT_SHADER, GLSL_HDR, down_fs), blit_vs);
     glUseProgram(down_prog); glUniform1i(glGetUniformLocation(down_prog, "u_tex"), 0); down_px = glGetUniformLocation(down_prog, "u_px"); glUseProgram(blit_prog);
 #endif
     glClearDepthf(Z_CLEAR);

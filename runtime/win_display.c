@@ -2,6 +2,7 @@
  * CON_NOWINDOW=1  no window (headless test runs)
  * CON_DUMP=N      write frames/NNNNNN.bmp every N frames
  * F12 saves frames/shot*.bmp, Alt+Enter: window / full screen. The keys and the controller: win_input.c */
+#ifdef _WIN32                                    /* Linux and macOS: sdl_main.c */
 #include <windows.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -183,3 +184,4 @@ void disp_present(const uint32_t *px, int w, int h) {
     LeaveCriticalSection(&lock);
     if (hwnd) InvalidateRect(hwnd, NULL, FALSE);
 }
+#endif

@@ -746,7 +746,7 @@ void hle_scePadSetMainMode(R5900 *c) { RET(1); }
 void hle_scePadInfoAct(R5900 *c) { RET((int32_t)A2 == -1 ? 2 : 1); }
 void hle_scePadSetActAlign(R5900 *c) { RET(1); }
 void hle_scePadSetActDirect(R5900 *c) {           /* (port, slot, data[6]): the small motor on or off, the big one's strength */
-#ifdef _WIN32
+#ifndef __vita__
     extern void pc_rumble(int, int); if (A0 == 0 && A1 == 0) pc_rumble(ee_rd8(c, A2) & 1, ee_rd8(c, A2 + 1));
 #endif
     RET(1);
@@ -863,7 +863,7 @@ void hle_scePadRead(R5900 *c) {                   /* (port, slot, data[32]) */
     if (first) { first = 0; fprintf(stderr, "[iop] game reads the pad (port %d)\n", A0); }
     if (autopress < 0) autopress = getenv("CON_AUTOPRESS") ? atoi(getenv("CON_AUTOPRESS")) : 0;
     { extern void gs_frame_limit(void); if (A0 == 0 && A1 == 0) gs_frame_limit(); }
-#ifdef _WIN32
+#ifndef __vita__
     static uint8_t pc_d[32]; extern int pc_nostep; if (pc_nostep && A0 == 0 && A1 == 0) { ee_write(c, A2, pc_d, 32); RET(1); return; }      /* a picture between two steps (hle_fps.c) */
 #endif
     if (A0 == 0 && A1 == 0) {                      /* in control of the character: no menu, shop, talk, film or loading (the rear pad counts only then) */
@@ -903,7 +903,7 @@ void hle_scePadRead(R5900 *c) {                   /* (port, slot, data[32]) */
         static const uint16_t bit[12] = {0x20, 0x80, 0x10, 0x40, 0x1000, 0x2000, 0x4000, 0x8000, 0x400, 0x800, 0x100, 0x200};
         for (int i = 0; i < 12; i++) d[8 + i] = (iop_pad_buttons & bit[i]) ? 0 : 0xff;
     }
-#ifdef _WIN32
+#ifndef __vita__
     memcpy(pc_d, d, 32);
 #endif
     ee_write(c, A2, d, 32);
