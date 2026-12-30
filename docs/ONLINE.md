@@ -27,7 +27,7 @@ Limits: players on the internet can see the host's address; without a password a
 which then ends with everybody going on alone. All need the same build.
 
 ## How the game behaves online
-All PCs compute the same game in step, so everybody waits for the slowest PC or connection. Resolution, shape and frame rate limit may differ.
+All PCs compute the same game in step, so everybody waits for the slowest PC or connection. Different frame rates are fine: one that draws fewer pictures computes up to four steps for each, so the game keeps its speed down to about 15 pictures a second. Resolution, shape and frame rate limit may differ.
 
 | | |
 |---|---|

@@ -855,6 +855,7 @@ void frame_lag(int t) {
     spike(t + 1); if (v[t] <= 0) return; static uint32_t s[3] = {1, 2, 3}; s[t] = s[t] * 1103515245u + 12345u; sceKernelDelayThread((unsigned)v[t] * (500 + (s[t] >> 8) % 1000)); }
 static void busy_game(R5900 *c) {
     static int a = -1, b; if (a < 0) { const char *e = getenv("CON_BUSYGAME"); a = b = 0; if (e) { a = atoi(e); e = strchr(e, ','); b = e ? atoi(e + 1) : a; } }
+    static int nl = -1, live; if (nl < 0) nl = getenv("CON_BUSYNET") ? atoi(getenv("CON_BUSYNET")) : 0; if (nl) { extern int hle_netLive(void); live = hle_netLive() ? live + 1 : 0; if (live < nl) return; }      /* CON_BUSYNET=<n>: tests: only from the n-th frame of an online game */
     int sp = spike(0); if (sp) { int64_t e = hw_vb_time() + sp * 1000000ll; while (hw_vb_time() < e) { EE_POLL(c); } }
     if (!a && !b) return; static uint32_t s = 1; s = s * 1103515245u + 12345u; int64_t e = hw_vb_time() + a * 1000000ll + (b > a ? (int64_t)(s >> 8) % ((b - a) * 1000000ll) : 0);
     while (hw_vb_time() < e) { EE_POLL(c); }

@@ -8,8 +8,17 @@
 #include <math.h>
 #include <string.h>
 #include "ee.h"
+int hle_netLive(void);
+/* Online the consoles go in step, so one that draws fewer than 30 pictures a second held everybody back: engineCalcSteps says 2 at the most, and 17 pictures of
+ * two steps are 57% of the game's speed. Every use of it in a session (the buttons noted, the steps computed, the own hero ahead of them) is a loop over that number,
+ * and the sums are compared by step: so up to four there. CON_NETSTEPS=2: the original's limit */
+static int net_steps(R5900 *c) {
+    static int m = -1; if (m < 0) { m = getenv("CON_NETSTEPS") ? atoi(getenv("CON_NETSTEPS")) : 4; if (m > 8) m = 8; }
+    uint32_t gp = (uint32_t)c->r[28]; if (m <= 2 || !hle_netLive() || ee_rd32(c, gp - 13840)) return 0;
+    int n = (int)ee_rd32(c, gp - 4024); c->r[2] = n < 1 ? 1 : n > m ? m : n; return 1;
+}
 #ifdef __vita__
-int hle_aiSteps(R5900 *c) { (void)c; return 0; } int hle_runTasks(R5900 *c) { (void)c; return 0; } int hle_stepOnly(R5900 *c) { (void)c; return 0; } uint32_t ee_blink(uint32_t frame) { return frame; }
+int hle_aiSteps(R5900 *c) { return net_steps(c); } int hle_runTasks(R5900 *c) { (void)c; return 0; } int hle_stepOnly(R5900 *c) { (void)c; return 0; } uint32_t ee_blink(uint32_t frame) { return frame; }
 #else
 #include "pc.h"
 extern unsigned long long hw_frames; extern uint64_t k_now_ns(void); extern uint64_t hw_period; int hle_netLive(void);
@@ -29,6 +38,7 @@ int fps_frame(R5900 *c) {
 }
 static int pc_nostep_was; static uint8_t keep[32];
 int hle_aiSteps(R5900 *c) {
+    if (net_steps(c)) return 1;
     if ((uint32_t)c->r[31] != 0x002cf834u) return 0;      /* gameLoop's call only */
     pc_nostep = 0; if (!pc_hi) { pc_nostep_was = 0; return 0; }
     uint64_t now = k_now_ns(); int n = 0;
