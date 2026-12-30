@@ -1,5 +1,9 @@
 # Champions of Norrath for PC
 
+<a href="https://buymeacoffee.com/boruno"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy me a coffee" height="50"></a>
+
+**Support the project:** the port is free. If you enjoy it, you can [buy me a coffee](https://buymeacoffee.com/boruno). Donations are voluntary and for the work on the port; they buy no game files.
+
 A native PC version of the PS2 game *Champions of Norrath* (2004) for Windows, Linux and macOS, made by translating the game's PS2 program into C and giving it a
 new renderer, sound, input and online play. It is not an emulator: the game's own code runs as a program of your system.
 
@@ -73,11 +77,6 @@ Tested on one Windows 11 PC:
 | `tests/` | Tests of the network code |
 
 The PS Vita version is in a [repository of its own](https://github.com/boruno-dev/champions-of-norrath-psvita).
-
-## Support the project
-
-The port is free. If you enjoy it and want to give something back, you can buy me a coffee: **[buymeacoffee.com/boruno](https://buymeacoffee.com/boruno)**.
-Donations are voluntary and for the work on the port: they buy no game files and no ready-made program.
 
 ## Legal
 
