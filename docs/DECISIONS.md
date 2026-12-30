@@ -1,6 +1,6 @@
 # Decisions of the PC version
 
-This version shares its core with the [PS Vita port](https://github.com/Bruno-Viana/champions-of-norrath-psvita), where the PS2 program is translated to C, its libraries
+This version shares its core with the [PS Vita port](https://github.com/boruno-dev/champions-of-norrath-psvita), where the PS2 program is translated to C, its libraries
 are replaced and its vector programs run as native code. This page has what is
 special to the PC.
 

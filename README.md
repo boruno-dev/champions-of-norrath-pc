@@ -72,7 +72,7 @@ Tested on one Windows 11 PC:
 | `server/` | The optional list server for internet sessions |
 | `tests/` | Tests of the network code |
 
-The PS Vita version is in a [repository of its own](https://github.com/Bruno-Viana/champions-of-norrath-psvita).
+The PS Vita version is in a [repository of its own](https://github.com/boruno-dev/champions-of-norrath-psvita).
 
 ## Support the project
 
