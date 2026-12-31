@@ -61,7 +61,7 @@ Tested on one Windows 11 PC:
 
 **Not tested yet:**
 
-- A real controller and its vibration
+- Xbox controllers, and the vibration of any controller (a wired DualShock 4 was played with on Windows)
 - Online play between two PCs, and over the internet: all copies ran on the same PC
 - Graphics cards other than the one in that PC
 - A whole playthrough from beginning to end
@@ -78,6 +78,10 @@ Tested on one Windows 11 PC:
 | `tests/` | Tests of the network code |
 
 The PS Vita version is in a [repository of its own](https://github.com/boruno-dev/champions-of-norrath-psvita).
+
+## Thanks
+
+- [@jbawgs](https://github.com/jbawgs): DualShock 4 over USB on Windows ([#1](https://github.com/boruno-dev/champions-of-norrath-pc/pull/1))
 
 ## Legal
 
