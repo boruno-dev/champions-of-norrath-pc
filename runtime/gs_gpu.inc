@@ -1805,6 +1805,20 @@ static void gpu_flush_at_(int site) { WS(27);
         int mu = bs.wms == 2 ? 1 : bs.wms == 3 ? 2 : 0, mv = bs.wmt == 2 ? 1 : bs.wmt == 3 ? 2 : 0;
         tex_rect_axis(bfull_u, bu0, bu1, bs.tw, mu, bs.minu, bs.maxu, &x0, &x1);
         tex_rect_axis(bfull_v, bv0, bv1, bs.th, mv, bs.minv, bs.maxv, &y0, &y1);
+#ifndef __vita__
+        /* A few digits can request only a narrow slice of the font. Keep
+           both fields available for reconstruction, even on the first draw. */
+        if ((bs.d.key & K_UV_BOUNDS) && bs.tw == 256 && bs.th == 256 && bn >= 12) {
+            const GVtx *v = &gq_vring[gq_vpos() % GQ_VERTS];
+            const uint16_t *ix = bi ? &gq_iring[gq_ipos() % GQ_IDX] : NULL;
+            int stride = glyph_stride(v, ix, bi ? bi : bn, bs.th);
+            if (stride > 70) {
+                x0 = y0 = 0;
+                x1 = 255;
+                if (y1 < 2 * stride - 1) y1 = 2 * stride - 1;
+            }
+        }
+#endif
         txv_w = bs.tw; txv_h = bs.th;
         int id = tc_get(bs.k1, bs.k2, &bs.src, x0, y0, x1, y1);
         TexE *e = &tce[id]; if (txv_chk) txm_sampled(e, &bs);
@@ -1980,8 +1994,26 @@ static void gpu_state(int type, BState *s, int ext_w, int ext_h) { WS(28);
     key |= K_ATST(atst);
     d->aref = (float)D.aref;
     d->cmask = (uint8_t)cmask;
+#ifndef __vita__
+    /* UI sheets include two fields stacked vertically. The quarter-texel bias
+       on their edges leaks into the next field when the PC smooths them. */
+    if (type == 6 && D.tme && D.fst && !D.linear && !D.fge && !d->tex_rt &&
+        D.wms < 2 && D.wmt < 2 && !want_spr)
+        key |= K_UV_BOUNDS;
+#endif
     d->key = key;
 }
+
+#ifndef __vita__
+/* Corners are TL, TR, BL, BR. After computing cache bounds, pass the
+   diagonal corner through the existing vertex format without enlarging it. */
+static inline void sprite_bounds(GVtx *v) {
+    for (int i = 0; i < 4; i++) {
+        v[i].q = v[3-i].s;
+        v[i].f = v[3-i].t;
+    }
+}
+#endif
 
 static inline float zmax_of(int zpsm) { return zpsm == Z32 ? 4294967295.0f : zpsm == Z24 ? 16777215.0f : 65535.0f; }
 
@@ -2134,6 +2166,9 @@ static void gpu_prim(int type, const Vtx *a, const Vtx *b, const Vtx *c) { WS(29
             /* bounds in texel units: UV mode as is; STQ mode the s,t above are already normalised (q = 1) */
             prim_bounds(q, 4);
         }
+#ifndef __vita__
+        if (bs.d.key & K_UV_BOUNDS) sprite_bounds(q);
+#endif
         GVtx *o = batch_room(6); uint16_t *ix = idx_room(6);
         o[0] = q[0]; o[1] = q[1]; o[2] = q[2]; o[3] = q[1]; o[4] = q[3]; o[5] = q[2];
         for (int i = 0; i < 6; i++) ix[i] = (uint16_t)(bn + i);
@@ -2652,6 +2687,9 @@ static inline __attribute__((always_inline)) int sprite_run_(const uint32_t *q, 
             if (abs((int)(w[4] & 0xffff) - offx) < 32768 && abs((int)(w[12] & 0xffff) - offx) < 32768 && abs((int)(w[5] & 0xffff) - offy) < 32768 && abs((int)(w[13] & 0xffff) - offy) < 32768)
                 for (int k = 0; k < 4; k++) gd |= g.p[k & 1 ? 2 : 0] / 16.f + 0.5f != m[k].x || g.p[k >> 1 ? 3 : 1] / 16.f + 0.5f != m[k].y || g.uv[k & 1 ? 2 : 0] / 16.f != m[k].s || g.uv[k >> 1 ? 3 : 1] / 16.f != m[k].t;
             static unsigned long gb; if (gd && gb++ < 8) fprintf(stderr, "[sprcheck] record differs: %d %d %d %d z %g f %g / %g %g z %g f %g\n", g.p[0], g.p[1], g.p[2], g.p[3], g.z, g.f, m[0].x, m[0].y, m[0].z, m[0].f);
+#ifndef __vita__
+            if (bs.d.key & K_UV_BOUNDS) sprite_bounds(m);
+#endif
             all[col]++; int d = 0; for (int k = 0; k < 6; k++) d |= memcmp(&r[k], &m[ti[k]], sizeof(GVtx)) != 0;
             if (d && bad++ < 8) fprintf(stderr, "[sprcheck] sprite differs: %g %g %g %g %g %g / %g %g %g %g %g %g\n", r[4].x, r[4].y, r[4].z, r[4].s, r[4].t, r[4].f, m[3].x, m[3].y, m[3].z, m[3].s, m[3].t, m[3].f);
             if (bs.tcache) { float b1[4] = {bu0, bu1, bv0, bv1}; int f1[2] = {bfull_u, bfull_v}; bu0 = b0[0]; bu1 = b0[1]; bv0 = b0[2]; bv1 = b0[3]; bfull_u = f0[0]; bfull_v = f0[1];
@@ -2715,6 +2753,9 @@ static inline __attribute__((always_inline)) int sprite_run_(const uint32_t *q, 
                 GVtx *o = batch_room(4 * n); uint16_t *ix = idx_room(6 * n); uint32_t b = bn;
                 for (uint32_t k = 0; k < n; k++, o += 4, ix += 6, b += 4) {
                     spr_quad(q + S * (done + id[k]) + 4 * col, col, o, offx, offy, zmax, zinv);
+#ifndef __vita__
+                    if (bs.d.key & K_UV_BOUNDS) sprite_bounds(o);
+#endif
                     ix[0] = (uint16_t)b; ix[1] = (uint16_t)(b + 1); ix[2] = (uint16_t)(b + 2); ix[3] = (uint16_t)(b + 1); ix[4] = (uint16_t)(b + 3); ix[5] = (uint16_t)(b + 2);
                 }
                 bn += 4 * n; bi += 6 * n;

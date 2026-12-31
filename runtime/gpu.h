@@ -7,6 +7,22 @@
 /* Vertex in render-target pixels (GS coordinates + 0.5), z normalised to 0..1, raw GS colour bytes,
  * texture S T Q (UV mode: u v 1 in texels) and the raw fog value 0..255. */
 typedef struct { float x, y, z; uint8_t c[4]; float s, t, q, f; } GVtx;
+#ifndef __vita__
+/* Text batches draw the integer-offset field first, followed by the
+   quarter-texel field. The same glyph appears at the same screen position. */
+static inline int glyph_stride(const GVtx *v, const uint16_t *ix, unsigned n, int height) {
+    if (n < 12 || n % 6) return 0;
+    const GVtx *a = v + (ix ? ix[0] : 0);
+    if (a->t != (int)a->t || a->t < 16) return 0;
+    for (unsigned i = 6; i < n; i += 6) {
+        const GVtx *b = v + (ix ? ix[i] : i);
+        if (a->x != b->x || a->y != b->y || a->s != b->s) continue;
+        float delta = a->t - b->t + .25f;
+        if (delta >= 16 && delta * 2 <= height && delta == (int)delta) return (int)delta;
+    }
+    return 0;
+}
+#endif
 
 enum { GP_TRI, GP_LINE, GP_POINT };
 
@@ -28,6 +44,9 @@ enum { GP_TRI, GP_LINE, GP_POINT };
 #define K_MESH     (1u << 19)               /* vertices are a MeshU then MVtx: skinned, lit and projected in the vertex shader */
 
 #define K_SPR      (1u << 22)               /* vertices are GSpr: one a sprite, its corners made in the vertex shader (gpu_has_spr) */
+#ifndef __vita__
+#define K_UV_BOUNDS (1u << 23)             /* PC: opposite UV corner in the unused sprite Q and fog fields */
+#endif
 /* A sprite in the place of one vertex (30 Dec: 32 bytes for the GS worker to write and the render thread to copy, not 140): both corners in 1/16
    pixel from the target's origin, both texture coordinates in 1/16 texel, depth, fog, colour */
 typedef struct { int16_t p[4], uv[4]; float z, f; uint8_t c[4]; uint32_t pad; } GSpr;

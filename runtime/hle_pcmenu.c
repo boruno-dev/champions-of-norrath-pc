@@ -36,14 +36,15 @@ static uint32_t entry(R5900 *c, uint32_t menu) {                /* the menu's en
     }
     return 0;
 }
-enum { R_SHAPE, R_RES, R_SCALE, R_FULL, R_FPS, R_SYNC, R_OVERLAY, R_MOUSE, R_VIB, R_KEYS, R_BACK, R_N };
+enum { R_SHAPE, R_RES, R_SCALE, R_HD, R_FULL, R_FPS, R_SYNC, R_OVERLAY, R_MOUSE, R_VIB, R_KEYS, R_BACK, R_N };
 static void draw_settings(R5900 *c) {
-    static const char *const l[R_N] = {"Screen Shape", "Resolution", "Internal Resolution", "Display", "Frame Rate Limit", "V-Sync", "Performance Overlay", "Mouse Speed", "Vibration", "Keyboard and Mouse...", "Back"}; char t[64];
+    static const char *const l[R_N] = {"Screen Shape", "Resolution", "Internal Resolution", "HD Sprites", "Display", "Frame Rate Limit", "V-Sync", "Performance Overlay", "Mouse Speed", "Vibration", "Keyboard and Mouse...", "Back"}; char t[64];
     ui_panel(c, 70, 50, 500, 340); ui_text(c, 320, 70, YEL, 1, "PC Settings");
     for (int i = 0; i < R_N; i++) { int y = 98 + 250 * i / (R_N - 1); uint32_t k = i == cur ? YEL : WHT; if (i >= R_KEYS) { ui_text(c, 320, y, k, 1, l[i]); continue; }
         if (i == R_SHAPE) snprintf(t, 64, "%s", shape[s_of()].n); else if (i == R_RES) snprintf(t, 64, "%d x %d", pc_cfg.w, pc_cfg.h); else if (i == R_FULL) snprintf(t, 64, "%s", pc_mode[pc_cfg.full]);
         else if (i == R_SCALE) { if (pc_cfg.scale == 1) snprintf(t, 64, "1x"); else snprintf(t, 64, "%dx (%d x %d)", pc_cfg.scale, pc_cfg.w * pc_cfg.scale, pc_cfg.h * pc_cfg.scale); } else if (i == R_FPS) { if (pc_cfg.fps) snprintf(t, 64, "%d", pc_cfg.fps); else snprintf(t, 64, "Unlimited"); } else if (i == R_SYNC) snprintf(t, 64, "%s", pc_cfg.vsync ? "On" : "Off");
         else if (i == R_OVERLAY) snprintf(t, 64, "%s", pc_overlay() == PERF_DETAILED ? "Detailed" : pc_overlay() ? "FPS" : "Off");
+        else if (i == R_HD) snprintf(t, 64, "%s", pc_hd_override ? "Off (override)" : pc_hd_sprites() ? "On" : "Off");
         else if (i == R_MOUSE) { if (pc_cfg.mouse) snprintf(t, 64, "%d", pc_cfg.mouse); else snprintf(t, 64, "off"); } else snprintf(t, 64, "%s", vib && ee_rd32(c, vib) ? "On" : "Off");
         ui_text(c, 110, y, k, 0, l[i]); ui_text(c, 316, y, k, 0, t); }
 }
@@ -81,6 +82,9 @@ int hle_menuRun(R5900 *c) {
             case R_SHAPE: res((s_of() + d + NS) % NS, 0); break;
             case R_RES: res(s_of(), d); break;
             case R_SCALE: pc_cfg.scale = (pc_cfg.scale - 1 + d + 4) % 4 + 1; pc_save(); break;
+            case R_HD:
+                if (!pc_hd_override) { pc_set_hd_sprites(!pc_hd_sprites()); pc_save(); }
+                break;
             case R_FULL: pc_cfg.full = (pc_cfg.full + d + PM_N) % PM_N; pc_apply = 1; pc_save(); break;
             case R_FPS: { static const short f[] = {30, 60, 75, 90, 120, 144, 165, 180, 240, 360, 0}; int b = 1; for (int i = 0; i < 11; i++) if (f[i] == pc_cfg.fps) b = i; pc_cfg.fps = f[(b + d + 11) % 11]; pc_save(); break; }
             case R_SYNC: pc_cfg.vsync ^= 1; pc_save(); break;

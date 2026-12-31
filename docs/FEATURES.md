@@ -11,6 +11,7 @@
 | Screen Shape | 4:3, 16:10, 16:9, 21:9, 32:9, 48:9 (three screens) |
 | Resolution | the usual ones of each shape, 800 x 600 to 11520 x 2160. Any other size: write it into `settings.txt` |
 | Internal Resolution | 1x to 4x of the resolution, made smaller for the screen: smooth edges |
+| HD Sprites | On by default. Switch on or off during play. |
 | Display | Window, Borderless Window, Borderless Full Screen, Full Screen. Alt+Enter changes between window and full screen |
 | Frame Rate Limit | 30, 60, 75, 90, 120, 144, 165, 180, 240, 360, Unlimited |
 | V-Sync | On, Off |
@@ -24,6 +25,12 @@
 **Window** is the drawable area in pixels. **Source** is the presented region in render-target pixels before edge trimming and resizing, excluding unused texture padding. V-Sync and cap show requested settings.
 
 After 100 samples, **1% Low** converts the mean of the slowest 1% of the last 600 presentation intervals to FPS. The graph shows 120 intervals with a line at 16.7 ms. Amber marks intervals over 33.34 ms. Pauses over two seconds reset history. F12 captures the game without the overlay.
+
+## HD Sprites
+
+The desktop renderer combines paired interlaced fields, scales them to four times the field dimensions and skips exact repeated pairs to prevent flicker. It keeps the same on-screen size. Font sharpening stays active when HD Sprites is off. The renderer checks matching glyph positions and texture pixels before combining the two fields.
+
+Changing **HD Sprites** takes effect at the next frame boundary and saves the preference in settings.txt. Off releases cached textures and keeps the sprite alignment fixes. The startup overrides CON_NOSPRITEHD and CON_NOSMOOTH force Off without replacing your preference.
 
 ## The picture
 
