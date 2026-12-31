@@ -21,7 +21,7 @@ new renderer, sound, input and online play. It is not an emulator: the game's ow
 | **Resolution** | Any, up to 11520 x 2160 in the menu, with an internal resolution of up to four times that, and sharp text |
 | **Window** | Window, borderless window, borderless full screen, full screen |
 | **Frame rate** | Limit from 30 to 360 or none, V-Sync. The game never runs faster, only smoother. [More](docs/FEATURES.md#frame-rate) |
-| **Controls** | Keyboard and mouse with every key changeable in the Options, and controllers with vibration. [More](docs/CONTROLS.md) |
+| **Controls** | Keyboard and mouse with every key changeable in the Options, and controllers with vibration. Up to four players on one PC on Windows (experimental). [More](docs/CONTROLS.md) |
 | **Online** | Up to 4 players over the internet or the same network, with passwords, a session list, ping, text and voice chat. PC and PS Vita can play together. [More](docs/ONLINE.md) |
 | **Game** | All levels of both disc layers, films, music and speech, saves, shops |
 
@@ -61,7 +61,6 @@ Tested on one Windows 11 PC:
 
 **Not tested yet:**
 
-- Xbox controllers, and the vibration of any controller (a wired DualShock 4 was played with on Windows)
 - Online play between two PCs, and over the internet: all copies ran on the same PC
 - Graphics cards other than the one in that PC
 - A whole playthrough from beginning to end
@@ -81,7 +80,7 @@ The PS Vita version is in a [repository of its own](https://github.com/boruno-de
 
 ## Thanks
 
-- [@jbawgs](https://github.com/jbawgs): DualShock 4 over USB on Windows ([#1](https://github.com/boruno-dev/champions-of-norrath-pc/pull/1))
+- [@jbawgs](https://github.com/jbawgs): on Windows, DualShock 4 support ([#1](https://github.com/boruno-dev/champions-of-norrath-pc/pull/1)), even frame pacing ([#3](https://github.com/boruno-dev/champions-of-norrath-pc/pull/3)) and local co-op ([#5](https://github.com/boruno-dev/champions-of-norrath-pc/pull/5)); HD Sprites ([#2](https://github.com/boruno-dev/champions-of-norrath-pc/pull/2)) and the performance overlay ([#4](https://github.com/boruno-dev/champions-of-norrath-pc/pull/4))
 
 ## Legal
 
