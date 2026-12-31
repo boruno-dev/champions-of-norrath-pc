@@ -60,7 +60,7 @@ Details: [ONLINE.md](ONLINE.md).
 | "Two files of your own copy of the game have to lie beside this program" | `SLUS_205.65` or `conr.iso` is missing or has another name (Windows may hide endings such as `.iso`) |
 | Later levels do not load | The image has only one layer: step 2 |
 | Linux: "libSDL2 ... cannot open" | SDL 2 is not installed: [BUILDING.md](BUILDING.md#you-need) |
-| The controller does nothing | On Windows the game reads XInput controllers (Xbox and compatible). For PlayStation controllers, start the game through Steam with Steam Input on |
+| The controller does nothing | On Windows the game reads XInput controllers (Xbox and compatible). A wired DualShock 4 also works when no XInput controller is connected. For other PlayStation controllers or Bluetooth, use Steam Input |
 | Slow with a high internal resolution | Set *Internal Resolution* to 1x |
 | A session is not in the list | Not the same network, not the same build, or Windows' firewall |
 

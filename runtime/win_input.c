@@ -1,7 +1,7 @@
 /* The PC version's settings file, keyboard, mouse and controller (Linux and macOS: the system's side of them is in sdl_main.c).
  * In play every action has its own key (Options -> PC Settings... -> Keyboard and Mouse); in menus the keys are fixed: WASD / arrows / wheel move, left
  * button / Enter / Space accept, right button / Esc / Backspace go back, Q and E the tabs, F and R the two other buttons, 1 and 3 L2 / R2.
- * A controller (XInput) works beside them all the time; what its buttons do is changed on the game's own Controls page.
+ * A controller (XInput or USB DualShock 4 on Windows) works beside them all the time; what its buttons do is changed on the game's own Controls page.
  * CON_KEYTEST=<file>: tests: lines "<vblank> + <key>", "- <key>", "m <dx> <dy>" (a key: a name as in settings.txt) */
 #ifdef _WIN32
 #include <windows.h>
@@ -156,6 +156,7 @@ void pc_focus(int on) { lock(); pc_focused = on; memset(down, 0, sizeof down); m
 
 /* ---- controllers */
 #ifdef _WIN32
+#include "ds4_usb.h"
 typedef struct { WORD wButtons; BYTE bLeftTrigger, bRightTrigger; SHORT sThumbLX, sThumbLY, sThumbRX, sThumbRY; } XPad;
 typedef struct { DWORD dwPacketNumber; XPad Gamepad; } XState;
 static DWORD (WINAPI *xget)(DWORD, XState *); static DWORD (WINAPI *xset)(DWORD, WORD *); static int xslot = -1;
@@ -163,10 +164,19 @@ static uint8_t stick(SHORT v, int invert) { int s = (v >> 8) + 128; if (invert) 
 static uint16_t controller(uint8_t st[4]) {
     static int init; static DWORD next; XState xs;
     if (!init) { init = 1; if (!getenv("CON_NOPAD")) { HMODULE x = LoadLibraryA("xinput1_4.dll"); if (!x) x = LoadLibraryA("xinput9_1_0.dll"); if (x) { xget = (void *)GetProcAddress(x, "XInputGetState"); xset = (void *)GetProcAddress(x, "XInputSetState"); } } }
-    if (!xget) return 0;
+    if (!xget) return getenv("CON_NOPAD") ? 0 : ds4_poll(st);
     if (xslot >= 0 && xget(xslot, &xs)) { fprintf(stderr, "[pad] controller %d is gone\n", xslot); xslot = -1; next = GetTickCount() + 1000; }
-    if (xslot < 0) { if ((int)(GetTickCount() - next) < 0) return 0;      /* asking for a controller that is not there takes long: every 2 s */
-        next = GetTickCount() + 2000; for (int i = 0; i < 4 && xslot < 0; i++) if (!xget(i, &xs)) { xslot = i; fprintf(stderr, "[pad] controller %d\n", i); } if (xslot < 0) return 0; }
+    if (xslot < 0) {
+        if (next && (int)(GetTickCount() - next) < 0) return ds4_poll(st);
+        next = GetTickCount() + 2000;
+        for (int i = 0; i < 4; i++) if (!xget(i, &xs)) {
+            ds4_close();
+            xslot = i;
+            fprintf(stderr, "[pad] controller %d\n", i);
+            break;
+        }
+        if (xslot < 0) return ds4_poll(st);
+    }
     static const uint16_t x[14][2] = {{0x20, 0}, {0x40, 1}, {0x80, 2}, {0x10, 3}, {1, 4}, {8, 5}, {2, 6}, {4, 7}, {0x100, 10}, {0x200, 11}, {0x8000, 12}, {0x2000, 13}, {0x1000, 14}, {0x4000, 15}};
     uint16_t b = 0; for (int i = 0; i < 14; i++) if (xs.Gamepad.wButtons & x[i][0]) b |= 1 << x[i][1];
     if (xs.Gamepad.bLeftTrigger > 64) b |= 1 << 8;
@@ -178,7 +188,8 @@ static uint16_t controller(uint8_t st[4]) {
 }
 void pc_rumble(int s, int b) {
     static int ls = -1, lb = -1; if (!pc_focused) s = b = 0;
-    if (!xset || xslot < 0 || (s == ls && b == lb)) return;
+    if (xslot < 0) { ds4_rumble(s, b); return; }
+    if (!xset || (s == ls && b == lb)) return;
     ls = s; lb = b; WORD v[2] = {(WORD)(b * 257), (WORD)(s ? 0xa000 : 0)}; xset(xslot, v);
 }
 #else
