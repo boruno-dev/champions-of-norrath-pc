@@ -30,6 +30,7 @@ new renderer, sound, input and online play. It is not an emulator: the game's ow
 - **I want to play:** [Set it up on your PC](docs/SETUP.md), from the disc to the first start.
 - **I want to build it:** [Building](docs/BUILDING.md) on Windows, Linux or macOS. One script makes the game code from your own disc, another the program.
 - **I want to know how it works:** [Decisions](docs/DECISIONS.md).
+- **I want to see what is new:** [Changelog](CHANGELOG.md).
 
 ## Pictures
 
