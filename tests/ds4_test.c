@@ -29,5 +29,19 @@ int main(void) {
     st[0] = 32; /* neutral stick preserves mouse input */
     ds4_decode(r, st);
     assert(st[0] == 32 && st[1] == 128 && st[2] == 0 && st[3] == 255);
+    Ds4 pad = {0};
+    pad.bluetooth = 1;
+    pad.report[0] = 0x11;
+    memcpy(pad.report + 3, r + 1, 9);
+    assert(!ds4_unpack(&pad, 10));
+    assert(ds4_unpack(&pad, 547));
+    assert(!memcmp(pad.latest, r, 10));
+    assert(ds4_decode(pad.latest, st) == 768);
+    memcpy(pad.report, r, 10);
+    assert(ds4_unpack(&pad, 10));
+    assert(!memcmp(pad.latest, r, 10));
+    pad.bluetooth = 0;
+    assert(!ds4_unpack(&pad, 10));
+    assert(ds4_unpack(&pad, 64));
     return 0;
 }

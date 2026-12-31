@@ -61,3 +61,13 @@ In `memcard/` beside the program, as ordinary files in the PS2's own folder layo
 - When the host kicks a player or the connection is lost, players go on alone instead of being thrown back to the title.
 - Pictures of buttons in the game's texts are the PS2's.
 - The sound chip's reverb is not imitated (the game seems to keep it off).
+
+## Local co-op on Windows (experimental)
+
+Connecting a second controller automatically enables the virtual multitap. It stays attached until exit so unplugging a controller preserves player slots. Use the game's local multiplayer setup or Add/Remove Players. The keyboard and mouse share player one.
+
+Connect up to four XInput controllers or DualShock 4 pads in any combination. DS4 supports USB and Bluetooth input, with rumble on USB only. Startup order is XInput, wired DS4, then Bluetooth DS4. New devices fill vacant slots without moving connected players. To pick the order, connect controllers one at a time after startup. Avoid mapping the same DS4 to XInput at the same time, as it may appear twice.
+
+To join an open inventory, press Cross (Xbox A) on another controller. Two players can use inventory at once. The game may offer memory card slots 1-A through 1-D. All share the same `memcard/` folder.
+
+To run the simulated four-player input test after a Windows build, use `bash tests/local_pad_test.sh` in MinGW, setting `B` if the build directory differs from `build`.

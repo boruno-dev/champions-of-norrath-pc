@@ -721,17 +721,31 @@ void hle_sceIoctl(R5900 *c) { RET(0); }
 void hle_sceFsInit(R5900 *c) { RET(0); }
 void hle_sceFsReset(R5900 *c) { RET(0); }
 
-/* ---------------- pads: one DualShock 2 in port 0, nothing pressed (input comes later) ---------------- */
+/* ---------------- pads ---------------- */
+#ifdef _WIN32
+#include "local_pad.h"
+static int pad_connected(unsigned port, unsigned slot) {
+    return !port && (!slot || (slot < 4 && local_coop() && local_pad[slot].connected));
+}
+#endif
 void hle_scePadInit(R5900 *c) { RET(1); }
 void hle_scePadInit2(R5900 *c) { RET(1); }
 void hle_scePadEnd(R5900 *c) { RET(1); }
 void hle_scePadPortOpen(R5900 *c) { RET(1); }
 void hle_scePadPortClose(R5900 *c) { RET(1); }
+#ifdef _WIN32
+void hle_scePadGetState(R5900 *c) { RET(pad_connected(A0, A1) ? 6 : 0); }
+#else
 void hle_scePadGetState(R5900 *c) { RET(A0 == 0 && A1 == 0 ? 6 : 0); }   /* STABLE / DISCONNECTED */
+#endif
 void hle_scePadGetReqState(R5900 *c) { RET(0); }                          /* COMPLETE */
 void hle_scePadSetReqState(R5900 *c) { RET(0); }
 void hle_scePadGetPortMax(R5900 *c) { RET(2); }
+#ifdef _WIN32
+void hle_scePadGetSlotMax(R5900 *c) { RET(!A0 && local_coop() ? 4 : 1); }
+#else
 void hle_scePadGetSlotMax(R5900 *c) { RET(1); }
+#endif
 void hle_scePadGetModVersion(R5900 *c) { RET(0x0400); }
 void hle_scePadInfoMode(R5900 *c) {               /* (port, slot, term, offs) */
     int term = (int)A2, offs = (int32_t)A3;
@@ -746,15 +760,23 @@ void hle_scePadSetMainMode(R5900 *c) { RET(1); }
 void hle_scePadInfoAct(R5900 *c) { RET((int32_t)A2 == -1 ? 2 : 1); }
 void hle_scePadSetActAlign(R5900 *c) { RET(1); }
 void hle_scePadSetActDirect(R5900 *c) {           /* (port, slot, data[6]): the small motor on or off, the big one's strength */
-#ifndef __vita__
+#ifdef _WIN32
+    if (pad_connected(A0, A1)) local_rumble(A1, ee_rd8(c, A2) & 1, ee_rd8(c, A2 + 1));
+#elif !defined(__vita__)
     extern void pc_rumble(int, int); if (A0 == 0 && A1 == 0) pc_rumble(ee_rd8(c, A2) & 1, ee_rd8(c, A2 + 1));
 #endif
     RET(1);
 }
 void hle_scePadInfoPressMode(R5900 *c) { RET(1); }
+#ifdef _WIN32
+static int pressure[4];
+void hle_scePadEnterPressMode(R5900 *c) { if (!A0 && A1 < 4) pressure[A1] = 1; RET(1); }
+void hle_scePadExitPressMode(R5900 *c) { if (!A0 && A1 < 4) pressure[A1] = 0; RET(1); }
+#else
 static int pad_press_mode;
 void hle_scePadEnterPressMode(R5900 *c) { pad_press_mode = 1; RET(1); }
 void hle_scePadExitPressMode(R5900 *c) { pad_press_mode = 0; RET(1); }
+#endif
 void hle_scePadSetButtonInfo(R5900 *c) { RET(1); }
 void hle_scePadGetButtonMask(R5900 *c) { RET(-1); }
 void hle_scePadSetVrefParam(R5900 *c) { RET(1); }
@@ -863,7 +885,14 @@ void hle_scePadRead(R5900 *c) {                   /* (port, slot, data[32]) */
     if (first) { first = 0; fprintf(stderr, "[iop] game reads the pad (port %d)\n", A0); }
     if (autopress < 0) autopress = getenv("CON_AUTOPRESS") ? atoi(getenv("CON_AUTOPRESS")) : 0;
     { extern void gs_frame_limit(void); if (A0 == 0 && A1 == 0) gs_frame_limit(); }
-#ifndef __vita__
+#ifdef _WIN32
+    static uint8_t pc_d[4][32];
+    extern int pc_nostep;
+    if (!pad_connected(A0, A1)) { ee_write(c, A2, d, 32); RET(0); return; }
+    if (pc_nostep) { ee_write(c, A2, pc_d[A1], 32); RET(!A1 || pc_d[A1][1] != 0); return; }
+    /* Only P1 polls all devices and applies scripted input. */
+    if (A1) goto pack_pad;
+#elif !defined(__vita__)
     static uint8_t pc_d[32]; extern int pc_nostep; if (pc_nostep && A0 == 0 && A1 == 0) { ee_write(c, A2, pc_d, 32); RET(1); return; }      /* a picture between two steps (hle_fps.c) */
 #endif
     if (A0 == 0 && A1 == 0) {                      /* in control of the character: no menu, shop, talk, film or loading (the rear pad counts only then) */
@@ -895,26 +924,47 @@ void hle_scePadRead(R5900 *c) {                   /* (port, slot, data[32]) */
         iop_pad_sticks[2] = dir[(hw_frames / 600) % 4][0]; iop_pad_sticks[3] = dir[(hw_frames / 600) % 4][1];
         iop_pad_buttons = (f % 60 < 4) ? 0xbfff : 0xffff;
     }
+#ifdef _WIN32
+pack_pad:;
+    int pad_press_mode = pressure[A1];
+#else
     if (A0 != 0 || A1 != 0) { ee_write(c, A2, d, 32); RET(0); return; }
+#endif
     d[1] = pad_press_mode ? 0x79 : 0x73;          /* DualShock 2: pressure mode / analog mode */
+#ifdef _WIN32
+    uint16_t buttons = A1 ? (uint16_t)~local_pad[A1].buttons : iop_pad_buttons;
+    d[2] = (uint8_t)buttons; d[3] = (uint8_t)(buttons >> 8);
+    memcpy(d + 4, A1 ? local_pad[A1].sticks : iop_pad_sticks, 4);
+#else
     d[2] = (uint8_t)iop_pad_buttons; d[3] = (uint8_t)(iop_pad_buttons >> 8);
     memcpy(d + 4, iop_pad_sticks, 4);
+#endif
     if (pad_press_mode) {                         /* pressures: right left up down, triangle circle cross square, L1 R1 L2 R2 */
         static const uint16_t bit[12] = {0x20, 0x80, 0x10, 0x40, 0x1000, 0x2000, 0x4000, 0x8000, 0x400, 0x800, 0x100, 0x200};
+#ifdef _WIN32
+        for (int i = 0; i < 12; i++) d[8 + i] = (buttons & bit[i]) ? 0 : 0xff;
+#else
         for (int i = 0; i < 12; i++) d[8 + i] = (iop_pad_buttons & bit[i]) ? 0 : 0xff;
+#endif
     }
-#ifndef __vita__
+#ifdef _WIN32
+    memcpy(pc_d[A1], d, 32);
+#elif !defined(__vita__)
     memcpy(pc_d, d, 32);
 #endif
     ee_write(c, A2, d, 32);
     RET(1);
 }
 
-/* ---------------- multitap: none ---------------- */
+/* ---------------- multitap ---------------- */
 void hle_sceMtapInit(R5900 *c) { RET(1); }
 void hle_sceMtapPortOpen(R5900 *c) { RET(1); }
 void hle_sceMtapPortClose(R5900 *c) { RET(1); }
+#ifdef _WIN32
+void hle_sceMtapGetConnection(R5900 *c) { RET(!A0 && local_coop()); }
+#else
 void hle_sceMtapGetConnection(R5900 *c) { RET(0); }
+#endif
 void hle_sceMtapChangeThreadPriority(R5900 *c) { RET(0); }
 
 /* ---------------- memory card: slot 1 is a formatted 8 MB card kept in the folder memcard/ ----------------

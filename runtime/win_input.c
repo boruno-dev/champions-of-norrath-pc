@@ -1,7 +1,7 @@
 /* The PC version's settings file, keyboard, mouse and controller (Linux and macOS: the system's side of them is in sdl_main.c).
  * In play every action has its own key (Options -> PC Settings... -> Keyboard and Mouse); in menus the keys are fixed: WASD / arrows / wheel move, left
  * button / Enter / Space accept, right button / Esc / Backspace go back, Q and E the tabs, F and R the two other buttons, 1 and 3 L2 / R2.
- * A controller (XInput or USB DualShock 4 on Windows) works beside them all the time; what its buttons do is changed on the game's own Controls page.
+ * A controller (XInput or DualShock 4 on Windows) works beside them all the time; what its buttons do is changed on the game's own Controls page.
  * CON_KEYTEST=<file>: tests: lines "<vblank> + <key>", "- <key>", "m <dx> <dy>" (a key: a name as in settings.txt) */
 #ifdef _WIN32
 #include <windows.h>
@@ -157,26 +157,12 @@ void pc_focus(int on) { lock(); pc_focused = on; memset(down, 0, sizeof down); m
 /* ---- controllers */
 #ifdef _WIN32
 #include "ds4_usb.h"
+#include "local_pad.h"
 typedef struct { WORD wButtons; BYTE bLeftTrigger, bRightTrigger; SHORT sThumbLX, sThumbLY, sThumbRX, sThumbRY; } XPad;
 typedef struct { DWORD dwPacketNumber; XPad Gamepad; } XState;
-static DWORD (WINAPI *xget)(DWORD, XState *); static DWORD (WINAPI *xset)(DWORD, WORD *); static int xslot = -1;
+static DWORD (WINAPI *xget)(DWORD, XState *); static DWORD (WINAPI *xset)(DWORD, WORD *);
 static uint8_t stick(SHORT v, int invert) { int s = (v >> 8) + 128; if (invert) s = 255 - s; if (s > 104 && s < 152) s = 128; return (uint8_t)s; }
-static uint16_t controller(uint8_t st[4]) {
-    static int init; static DWORD next; XState xs;
-    if (!init) { init = 1; if (!getenv("CON_NOPAD")) { HMODULE x = LoadLibraryA("xinput1_4.dll"); if (!x) x = LoadLibraryA("xinput9_1_0.dll"); if (x) { xget = (void *)GetProcAddress(x, "XInputGetState"); xset = (void *)GetProcAddress(x, "XInputSetState"); } } }
-    if (!xget) return getenv("CON_NOPAD") ? 0 : ds4_poll(st);
-    if (xslot >= 0 && xget(xslot, &xs)) { fprintf(stderr, "[pad] controller %d is gone\n", xslot); xslot = -1; next = GetTickCount() + 1000; }
-    if (xslot < 0) {
-        if (next && (int)(GetTickCount() - next) < 0) return ds4_poll(st);
-        next = GetTickCount() + 2000;
-        for (int i = 0; i < 4; i++) if (!xget(i, &xs)) {
-            ds4_close();
-            xslot = i;
-            fprintf(stderr, "[pad] controller %d\n", i);
-            break;
-        }
-        if (xslot < 0) return ds4_poll(st);
-    }
+static uint16_t xdecode(XState xs, uint8_t st[4]) {
     static const uint16_t x[14][2] = {{0x20, 0}, {0x40, 1}, {0x80, 2}, {0x10, 3}, {1, 4}, {8, 5}, {2, 6}, {4, 7}, {0x100, 10}, {0x200, 11}, {0x8000, 12}, {0x2000, 13}, {0x1000, 14}, {0x4000, 15}};
     uint16_t b = 0; for (int i = 0; i < 14; i++) if (xs.Gamepad.wButtons & x[i][0]) b |= 1 << x[i][1];
     if (xs.Gamepad.bLeftTrigger > 64) b |= 1 << 8;
@@ -186,11 +172,129 @@ static uint16_t controller(uint8_t st[4]) {
     if (rx != 128 || ry != 128) { st[0] = rx; st[1] = ry; }
     return b;
 }
-void pc_rumble(int s, int b) {
-    static int ls = -1, lb = -1; if (!pc_focused) s = b = 0;
-    if (xslot < 0) { ds4_rumble(s, b); return; }
-    if (!xset || (s == ls && b == lb)) return;
-    ls = s; lb = b; WORD v[2] = {(WORD)(b * 257), (WORD)(s ? 0xa000 : 0)}; xset(xslot, v);
+LocalPad local_pad[4];
+
+/* Once attached, keep the multitap until exit so a disconnect cannot
+   change the game's port mapping while a session is in progress. */
+static int multitap;
+int local_coop(void) { return multitap; }
+
+/* 0 is empty, 1..4 are XInput, 5..8 are DS4. Never shift a live player. */
+static int source[4], vibration[4];
+
+static void rumble_locked(int slot, int small, int big) {
+    int id = source[slot];
+    if (id > 4) motors_set(&ds4[id - 5], small, big);
+    else if (id && xset && vibration[slot] != (small << 8 | big)) {
+        WORD v[2] = {(WORD)(big * 257), (WORD)(small ? 0xa000 : 0)};
+        if (!xset(id - 1, v)) vibration[slot] = small << 8 | big;
+    }
+}
+
+void local_rumble(int slot, int small, int big) {
+    AcquireSRWLockExclusive(&motor_lock);
+    if (!pc_focused) small = big = 0;
+    rumble_locked(slot, small, big);
+    ReleaseSRWLockExclusive(&motor_lock);
+}
+
+void pc_rumble(int small, int big) {
+    for (int i = 0; i < 4; ++i) local_rumble(i, small, big);
+}
+
+static void close_pads(void) {
+    pc_rumble(0, 0);
+    for (int i = 0; i < 4; ++i) ds4_close(&ds4[i]);
+}
+
+static int next_device(const LocalPad devices[9], const int used[9]) {
+    int wireless = 0;
+    for (int id = 1; id <= 8; ++id) {
+        if (used[id] || !devices[id].connected) continue;
+        if (id <= 4 || !ds4[id - 5].bluetooth) return id;
+        if (!wireless) wireless = id;
+    }
+    return wireless;
+}
+
+static void assign_pads(const LocalPad devices[9]) {
+    int used[9] = {0};
+    AcquireSRWLockExclusive(&motor_lock);
+    for (int i = 0; i < 4; ++i) {
+        if (source[i] && !devices[source[i]].connected) {
+            fprintf(stderr, "[pad] P%d disconnected\n", i + 1);
+            source[i] = vibration[i] = 0;
+        }
+        used[source[i]] = 1;
+    }
+    for (int i = 0; i < 4; ++i) {
+        if (!source[i]) {
+            int id = next_device(devices, used);
+            if (id) {
+                const char *kind = id <= 4 ? "XInput" : ds4[id - 5].bluetooth ? "Bluetooth DS4" : "USB DS4";
+                source[i] = id;
+                used[id] = 1;
+                fprintf(stderr, "[pad] P%d = %s %d\n", i + 1, kind, (id - 1) % 4 + 1);
+            }
+        }
+        local_pad[i] = devices[source[i]];
+        if (!pc_focused || pc_bind || ime_on == 1) {
+            local_pad[i].buttons = 0;
+            memset(local_pad[i].sticks, 128, 4);
+        }
+    }
+    if (source[1]) multitap = 1;
+    ReleaseSRWLockExclusive(&motor_lock);
+}
+
+static uint16_t controller(uint8_t st[4]) {
+    static int init, disabled, active[4];
+    static DWORD next;
+    if (!init) {
+        init = 1;
+        disabled = getenv("CON_NOPAD") != NULL;
+        if (!disabled) {
+            HMODULE x = LoadLibraryA("xinput1_4.dll");
+            if (!x) x = LoadLibraryA("xinput9_1_0.dll");
+            if (x) {
+                xget = (void *)GetProcAddress(x, "XInputGetState");
+                xset = (void *)GetProcAddress(x, "XInputSetState");
+            }
+            atexit(close_pads);
+        }
+    }
+    if (disabled) return 0;
+    DWORD now = GetTickCount();
+    int scan = !next || (LONG)(now - next) >= 0;
+    if (scan) next = now + 1500;
+    LocalPad devices[9] = {0};
+    for (int j = 0; j <= 8; ++j) memset(devices[j].sticks, 128, 4);
+    int count = 0;
+    /* Avoid probing unused XInput slots while all seats are occupied. */
+    int full = 1;
+    for (int i = 0; i < 4; ++i) if (!source[i]) full = 0;
+    for (int j = 0; xget && j < 4; ++j) {
+        if (!active[j] && (!scan || full)) continue;
+        XState xs;
+        if ((active[j] = !xget(j, &xs))) {
+            devices[j+1].connected = 1;
+            devices[j+1].buttons = xdecode(xs, devices[j+1].sticks);
+            ++count;
+        }
+    }
+    if (scan && count < 4) {
+        int open = 0;
+        for (int i = 0; i < 4; ++i) open += ds4[i].input != NULL;
+        if (open + count < 4) ds4_find();
+    }
+    for (int j = 0; j < 4; ++j) {
+        devices[j+5].buttons = ds4_poll(&ds4[j], devices[j+5].sticks);
+        devices[j+5].connected = ds4[j].input != NULL;
+    }
+    assign_pads(devices);
+    for (int j = 0; j < 4; ++j)
+        if (local_pad[0].sticks[j] != 128) st[j] = local_pad[0].sticks[j];
+    return local_pad[0].buttons;
 }
 #else
 static uint16_t controller(uint8_t st[4]) { uint16_t b = 0; return sdl_pad(&b, st) ? b : 0; }
