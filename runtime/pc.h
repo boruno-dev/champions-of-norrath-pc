@@ -4,8 +4,15 @@
 #include <stdint.h>
 enum { A_UP, A_DOWN, A_LEFT, A_RIGHT, A_CAML, A_CAMR, A_ZIN, A_ZOUT, A_ATTACK, A_SP1, A_SP2, A_ACTION, A_BLOCK,      /* what can be bound */
        A_WEAPON, A_HEALTH, A_MANA, A_CAMB, A_MAP, A_CHAR, A_PAUSE, A_DU, A_DD, A_DL, A_DR, A_WRITE, A_TALK, A_N };
-typedef struct { int w, h, scale, full, fps, vsync, mouse; uint16_t key[A_N]; } PcCfg;      /* scale: the picture is drawn this many times finer than shown, 1 to 4; full: how the window is shown, PM_*; fps: the most pictures a second, 0 no limit; mouse: speed 0 (off) to 10; key: a Windows virtual key, 256 / 257 the wheel up / down, 0 none */
+enum { PERF_OFF, PERF_FPS, PERF_DETAILED, PERF_MODES };
+typedef struct { int w, h, scale, full, fps, vsync, mouse; uint16_t key[A_N]; int overlay; } PcCfg;      /* scale: the picture is drawn this many times finer than shown, 1 to 4; full: how the window is shown, PM_*; fps: the most pictures a second, 0 no limit; mouse: speed 0 (off) to 10; key: a Windows virtual key, 256 / 257 the wheel up / down, 0 none */
 extern PcCfg pc_cfg;
+static inline int pc_overlay(void) {
+    return __atomic_load_n(&pc_cfg.overlay, __ATOMIC_RELAXED);
+}
+static inline void pc_set_overlay(int mode) {
+    __atomic_store_n(&pc_cfg.overlay, mode, __ATOMIC_RELAXED);
+}
 enum { PM_WINDOW, PM_BWINDOW, PM_BORDERLESS, PM_FULL, PM_N }; extern const char *const pc_mode[PM_N];      /* a window; one without a frame; as large as the screen; the screen for itself, in the chosen resolution */
 extern const char *const pc_act[A_N];
 void pc_load(void); void pc_save(void); void pc_defaults(void);

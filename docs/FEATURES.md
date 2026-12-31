@@ -14,9 +14,16 @@
 | Display | Window, Borderless Window, Borderless Full Screen, Full Screen. Alt+Enter changes between window and full screen |
 | Frame Rate Limit | 30, 60, 75, 90, 120, 144, 165, 180, 240, 360, Unlimited |
 | V-Sync | On, Off |
+| Performance Overlay | Off, FPS, Detailed. F3 cycles modes unless bound to a game action. |
 | Mouse Speed | 1 to 10 |
 | Vibration | On, Off |
 | Keyboard and Mouse... | [the keys](CONTROLS.md) |
+
+**Present** measures the time between render-thread presentation attempts, including any wait during the previous swap. It does not measure GPU execution time, monitor refreshes or unique images. **Engine** counts calls to `engineFrameEnd`. **Game Steps** counts `coreGameStep` calls per second, which can fall to zero in menus. The three rates use the same rolling window of about one second. A dash means insufficient samples or an unavailable counter.
+
+**Window** is the drawable area in pixels. **Source** is the presented region in render-target pixels before edge trimming and resizing, excluding unused texture padding. V-Sync and cap show requested settings.
+
+After 100 samples, **1% Low** converts the mean of the slowest 1% of the last 600 presentation intervals to FPS. The graph shows 120 intervals with a line at 16.7 ms. Amber marks intervals over 33.34 ms. Pauses over two seconds reset history. F12 captures the game without the overlay.
 
 ## The picture
 
