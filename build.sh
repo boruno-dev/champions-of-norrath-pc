@@ -27,22 +27,22 @@ ls $GEN/gen_*.c out/table.c out/vub_gen.c | xargs -P "$J" -n 1 sh -c 'o="$B/$(ba
 $CC -O2 $CF -c out/vu1_gen.c -o "$B/vugen.o" & $CC -O2 $CF -c out/vu0_gen.c -o "$B/vu0gen.o"; wait $!
 if [ $SYS = Windows ]; then
     ls runtime/*.c runtime/net/*.c | xargs -P "$J" -n 1 sh -c '$CC -O3 $CF -include malloc.h "-Dmemalign(a,n)=_aligned_malloc(n,a)" -c "$1" -o "$B/rt_$(basename "$1" .c).o" || exit 255' _
-    $CC -o "$B/con.exe" "$B"/*.o -lm -lpthread -lwinmm -lkernel32 -lgdi32 -luser32 -lopengl32 -lws2_32 -liphlpapi -lbcrypt -Wl,--stack,67108864 -mwindows -static
-    echo "built $B/con.exe"; exit
+    $CC -o "$B/conr.exe" "$B"/*.o -lm -lpthread -lwinmm -lkernel32 -lgdi32 -luser32 -lopengl32 -lws2_32 -liphlpapi -lbcrypt -Wl,--stack,67108864 -mwindows -static
+    echo "built $B/conr.exe"; exit
 fi
 ls runtime/*.c runtime/net/*.c | xargs -P "$J" -n 1 sh -c '$CC -O3 $CF $RF -c "$1" -o "$B/rt_$(basename "$1" .c).o" || exit 255' _
 if [ $SYS = Linux ]; then
-    $CC -o "$B/con" "$B"/*.o $SDLL -lGL -lm -lpthread; echo "built $B/con"; exit
+    $CC -o "$B/conr" "$B"/*.o $SDLL -lGL -lm -lpthread; echo "built $B/conr"; exit
 fi
-$CC -o "$B/con" "$B"/*.o $SDLL -framework OpenGL -lm -lpthread
-A="$B/Champions of Norrath.app"; mkdir -p "$A/Contents/MacOS"; cp "$B/con" "$A/Contents/MacOS/con"
+$CC -o "$B/conr" "$B"/*.o $SDLL -framework OpenGL -lm -lpthread
+A="$B/Champions of Norrath.app"; mkdir -p "$A/Contents/MacOS"; cp "$B/conr" "$A/Contents/MacOS/conr"
 cat > "$A/Contents/Info.plist" <<'P'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
 <key>CFBundleName</key><string>Champions of Norrath</string>
 <key>CFBundleIdentifier</key><string>local.champions-of-norrath</string>
-<key>CFBundleExecutable</key><string>con</string>
+<key>CFBundleExecutable</key><string>conr</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleVersion</key><string>1</string>
 <key>CFBundleShortVersionString</key><string>1</string>

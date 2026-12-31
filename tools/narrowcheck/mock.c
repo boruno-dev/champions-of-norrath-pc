@@ -307,7 +307,7 @@ static void run(EEFn f, const R5900 *in, Res *res) {
    pass by pass; both passes start from the same RAM and must end with the same calls, stores and RAM */
 #include <psp2/kernel/processmgr.h>
 int main(void) {
-    FILE *o = fopen("ux0:data/con/bench.txt", "w");
+    FILE *o = fopen("ux0:data/conr/bench.txt", "w");
     const int K = 8, R = 5;
     ram = (uint8_t *)(((uintptr_t)malloc(0x02000000 + 2 * GUARD + 4096) + 4095) & ~(uintptr_t)4095) + GUARD; pristine = malloc(0x02000000);
     spr = (uint8_t *)(((uintptr_t)calloc(1, 0x4000 + 2 * GUARD + 64) + 63) & ~(uintptr_t)63) + GUARD;

@@ -251,7 +251,7 @@ static uint32_t iso_layer1(void) {
     if (at == 1) { uint8_t sec[2048]; at = 0;
         if (iso_read(16, 1, sec)) { uint32_t n = le32(sec + 80); if (n > 16 && iso_read(n, 1, sec) && !memcmp(sec + 1, "CD001", 5)) at = n - 16; }
         uint32_t end = at ? at + le32(sec + 80) - 1 : 0; int whole = at && iso_read(end, 1, sec);
-        fprintf(stderr, "[iso] second layer: %s\n", !at ? "NOT THERE: the levels from gothic1 on cannot load (con.iso must be the whole 8.3 GB image)" : whole ? "there, the image is whole" : "there, but the image ENDS TOO EARLY"); }
+        fprintf(stderr, "[iso] second layer: %s\n", !at ? "NOT THERE: the levels from gothic1 on cannot load (conr.iso must be the whole 8.3 GB image)" : whole ? "there, the image is whole" : "there, but the image ENDS TOO EARLY"); }
     return at;
 }
 static int iso_find_from(uint32_t base, const char *path, uint32_t *lsn, uint32_t *size) {
@@ -939,7 +939,7 @@ static void mc_req(int cmd, int result) {
     mc_pending = 1; mc_cmd = cmd; mc_result = result;
 }
 #ifdef __vita__
-#define MC_ROOT "ux0:data/con/memcard"
+#define MC_ROOT "ux0:data/conr/memcard"
 #else
 #define MC_ROOT "memcard"
 #endif

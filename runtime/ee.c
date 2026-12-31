@@ -171,12 +171,12 @@ int main(int argc, char **argv) {
 #else
 int con_main(int argc, char **argv) {                 /* on a thread of its own; main: sdl_main.c */
 #endif
-    /* usage: con.exe <SLUS_205.65> <disc image .iso> [verbosity 0-2] */
+    /* usage: conr.exe <SLUS_205.65> <disc image .iso> [verbosity 0-2] */
 #ifdef __vita__
-    const char *elf = "ux0:data/con/SLUS_205.65", *isop = "ux0:data/con/con.iso";
-    k_verbose = 0;
-    freopen("ux0:data/con/" CON_LOG, "w", stderr); setvbuf(stderr, 0, _IONBF, 0);
-    FILE *ef = fopen("ux0:data/con/env.txt", "r");   /* no environment on the Vita: KEY=VAL lines */
+    const char *elf = "ux0:data/conr/SLUS_205.65", *isop = "ux0:data/conr/conr.iso";
+    k_verbose = 0; { extern void plat_folder(void); plat_folder(); }
+    freopen("ux0:data/conr/" CON_LOG, "w", stderr); setvbuf(stderr, 0, _IONBF, 0);
+    FILE *ef = fopen("ux0:data/conr/env.txt", "r");   /* no environment on the Vita: KEY=VAL lines */
     for (static char ln[8192]; ef && fgets(ln, sizeof ln, ef);) {
         char *eq = strchr(ln, '='); if (!eq) continue;
         *eq = 0; eq[strcspn(eq + 1, "\r\n") + 1] = 0; setenv(ln, eq + 1, 1);
@@ -185,7 +185,7 @@ int con_main(int argc, char **argv) {                 /* on a thread of its own;
     if (!getenv("CON_LOGSYNC")) lg_start();
 #else
     const char *elf = argc > 1 ? argv[1] : "SLUS_205.65";
-    const char *isop = argc > 2 ? argv[2] : "con.iso";
+    const char *isop = argc > 2 ? argv[2] : "conr.iso";
 #ifdef _WIN32
     if (argc < 2) {                                   /* started by a double click: everything lies beside the program */
         char d[MAX_PATH]; GetModuleFileNameA(NULL, d, sizeof d); char *b = strrchr(d, '\\'); if (b) *b = 0; SetCurrentDirectoryA(d);

@@ -6,7 +6,7 @@ extern Cn *np;                                             /* use between np_loc
 void np_lock(void); void np_unlock(void);
 int  np_open(void);                                        /* 0, or: 1 no network, 2 no socket */
 void np_close(void);
-typedef struct { char server[96], stun[96], name[CN_NAME]; int port, upnp, voice; } NpSet;     /* ux0:data/con/online.txt */
+typedef struct { char server[96], stun[96], name[CN_NAME]; int port, upnp, voice; } NpSet;     /* ux0:data/conr/online.txt */
 extern NpSet np_set; void np_save(void);
 extern uint32_t np_ip; extern int np_port;                 /* the own address on the same network */
 extern volatile int np_inet;                               /* wanted: an open port in the router (hosting for the internet) */

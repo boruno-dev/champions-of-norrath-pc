@@ -41,7 +41,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #ifdef __vita__
-#define F_SET "ux0:data/con/online.txt"
+#define F_SET "ux0:data/conr/online.txt"
 typedef SceNetSockaddrIn SA;
 #define CLOCK_MS() (sceKernelGetProcessTimeWide() / 1000)
 #define SLEEP_US sceKernelDelayThread

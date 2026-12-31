@@ -100,7 +100,7 @@ static void mg_shop(R5900 *c) {
 /* The touch buttons' page (29 Dec): the entry "Vibration" of both Options menus (pause menu, start menu; a Vita has no motor) is "Touch Buttons..." and
    opens a page of the game's own menu kind: where L2 / R2 / L3 / R3 are looked for, and what they do. menuDraw prints a text that is no key ("menu_...") as
    it stands. The page's texts and table are at 0xa0000, below the program, where nothing else is. An entry's type: 0 text, 3 on / off, 5 grey and skipped by
-   the cursor: the explanation's lines are 5 while the cursor moves and 0 while they are drawn. The choice is kept in ux0:data/con/touch.txt */
+   the cursor: the explanation's lines are 5 while the cursor moves and 0 while they are drawn. The choice is kept in ux0:data/conr/touch.txt */
 #define TB_MENU 0xa0000u
 #define TB_TEXT 0xa0200u
 #define TB_LABEL 0xa0f00u
@@ -109,7 +109,7 @@ static void mg_shop(R5900 *c) {
 static int tb_mode = -1, tb_open; static unsigned long long tb_seen; extern unsigned long long hw_frames;
 int touch_mode(void) {                                        /* 0 screen and rear pad, 1 screen, 2 rear pad */
     if (tb_mode < 0) {
-        int m = 0; FILE *f = fopen("ux0:data/con/touch.txt", "r"); if (f) { if (fscanf(f, "%d", &m) != 1 || m < 0 || m > 2) m = 0; fclose(f); }
+        int m = 0; FILE *f = fopen("ux0:data/conr/touch.txt", "r"); if (f) { if (fscanf(f, "%d", &m) != 1 || m < 0 || m > 2) m = 0; fclose(f); }
         else if (getenv("CON_REARPAD") && !atoi(getenv("CON_REARPAD"))) m = 1;
         tb_mode = m;
     }
@@ -156,7 +156,7 @@ int hle_menuRun(R5900 *c) {
     tb_types(c, 0); c->r[4] = TB_MENU; f_00192f38_gen(c);
     if (ee_rd32(c, TB_VAL)) {
         ee_wr32(c, TB_VAL, 0); tb_mode = (touch_mode() + (rep & 0x408000u ? 2 : 1)) % 3; tb_fill(c); fprintf(stderr, "[pad] touch buttons: %d (0 both, 1 screen, 2 rear pad)\n", tb_mode);
-        FILE *f = fopen("ux0:data/con/touch.txt", "w"); if (f) { fprintf(f, "%d\n", tb_mode); fclose(f); }
+        FILE *f = fopen("ux0:data/conr/touch.txt", "w"); if (f) { fprintf(f, "%d\n", tb_mode); fclose(f); }
     }
     if (ee_rd32(c, TB_VAL + 4 * (TB_N - 1)) || (hit & back)) { ee_wr32(c, TB_VAL + 4 * (TB_N - 1), 0); tb_open = 0; }
     for (int i = 0; i < 4; i++) for (int k = 12; k <= 16; k += 4) { ee_wr32(c, 0x34beb8u + 88 * i + k, 0); ee_wr32(c, 0x332fd0u + 88 * i + k, 0); }   /* the menu behind the page sees no button */
@@ -793,7 +793,7 @@ int ee_map_strip(R5900 *c, uint32_t sp) {
 int hle_ws_0015c628(R5900 *c) {
     ms_first = 1;
     { static int n = -1; if (n < 0) n = getenv("CON_MAPDUMP") ? atoi(getenv("CON_MAPDUMP")) : 0;   /* the 216 x 216 cells at the n-th call */
-      if (n > 0 && !--n) { FILE *f = fopen("ux0:data/con/mapcells.bin", "wb"); if (f) { fwrite(c->ram + 0x3347c0, 1, 216 * 216 * 2, f); fclose(f); }
+      if (n > 0 && !--n) { FILE *f = fopen("ux0:data/conr/mapcells.bin", "wb"); if (f) { fwrite(c->ram + 0x3347c0, 1, 216 * 216 * 2, f); fclose(f); }
           fprintf(stderr, "[map] draw: centre %.1f %.1f, zoom %.3f, radius %.1f %.1f\n", c->fpr[12].f, c->fpr[13].f, c->fpr[14].f, c->fpr[15].f, c->fpr[16].f); } }
     if (!ws_on()) return 0;
     /* centre 0: the big map, in the middle. 200 of 320: the small one, squeezed towards the edge; between them it slides, so does the fixed point */

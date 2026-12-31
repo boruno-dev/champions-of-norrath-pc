@@ -1,7 +1,7 @@
 """Builds the code-generation benchmark for the Vita / Vita3K (mock.c with NARROW_BENCH): the given generated files in several
 variants (as emitted / tools/narrow.py, compiler flags), plus stubs for everything else they call. Title CONB00001 (installs
 next to the game). Every variant runs the same functions from the same start states; the app checks that all end with the
-same calls, stores and RAM, and writes the times to ux0:data/con/bench.txt.
+same calls, stores and RAM, and writes the times to ux0:data/conr/bench.txt.
 
 usage: python bench.py <build dir> <narrow_abi.py output dir> [--old <another one>] <gen files...>; then in <build dir>: cmake -G Ninja . && ninja"""
 import os

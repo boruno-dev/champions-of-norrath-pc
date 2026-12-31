@@ -1,4 +1,4 @@
-"""Histogram of samples.bin (from CON_SAMPLE) by function. Usage: python -I tools/samples.py build/con.exe samples.bin"""
+"""Histogram of samples.bin (from CON_SAMPLE) by function. Usage: python -I tools/samples.py build/conr.exe samples.bin"""
 import sys, struct, subprocess, bisect, collections
 exe, sb = sys.argv[1], sys.argv[2]
 syms = []

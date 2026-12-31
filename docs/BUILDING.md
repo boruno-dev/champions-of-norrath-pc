@@ -50,15 +50,15 @@ It checks the file, takes the vector-unit programs out of it, and writes about 2
 
 | System | Result | It also needs |
 |---|---|---|
-| Windows | `build/con.exe` | nothing |
-| Linux | `build/con` | SDL 2, installed |
+| Windows | `build/conr.exe` | nothing |
+| Linux | `build/conr` | SDL 2, installed |
 | macOS | `build/Champions of Norrath.app` | SDL 2, installed (Homebrew) |
 
 And always [the two files of the game](SETUP.md#3-put-the-files-together) beside it. After a change in `runtime/`, the same command compiles only that part again.
 
 The app is signed only for the Mac it was built on. Every player builds their own.
 
-From a console it also takes the two files as arguments: `build/con.exe path/to/SLUS_205.65 path/to/con.iso` (Linux: `build/con ...`).
+From a console it also takes the two files as arguments: `build/conr.exe path/to/SLUS_205.65 path/to/conr.iso` (Linux: `build/conr ...`).
 
 ## What the first script does
 
