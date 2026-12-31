@@ -103,10 +103,17 @@ extern int gpu_has_p8;                /* the backend takes palettized textures (
 #define TWO_K1 (K_TME | K_ATST(1) | K_AOUT(3))
 #define TWO_K2 (K_TME | K_TFX(3) | K_TCC | K_ATST(2))
 typedef struct { int tex, linear, wrap_s, wrap_t; float texorg[2], texscale[2], aref, env[4]; } Tex2;
+#ifndef __vita__
+typedef struct { int mode, vsync, cap; uint32_t steps, frames; int have_steps, have_frames; } PerfSnapshot;
+#endif
 typedef struct {
     int op;
     GDraw d;
+#ifdef __vita__
     Tex2 t2;
+#else
+    union { Tex2 t2; PerfSnapshot perf; }; /* Presents never use the second texture. */
+#endif
     uint64_t vofs; uint32_t vcnt;     /* C_DRAW: vertices in the ring */
     uint64_t iofs; uint32_t icnt;     /* C_DRAW: triangle indices (relative to vofs) in the index ring; 0: draw vcnt vertices as they are */
     int id, id2, x, y, w, h;          /* C_DRAW with K_MESH: id matrices; C_TEX: id w h px (id2 1: 8-bit, px is 256 palette words, then w * h indices; only if gpu_has_p8); C_RTNEW: id w h (id2: copy from, -1 none); C_RTUP/C_RTREAD: rect; C_RTREAD id2 1: skip the GPU sync */

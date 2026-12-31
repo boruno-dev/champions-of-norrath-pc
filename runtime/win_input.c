@@ -57,12 +57,13 @@ void pc_defaults(void) { memcpy(pc_cfg.key, def, sizeof def); pc_cfg.mouse = 5; 
 #define FILE_ "settings.txt"
 static void clampcfg(void) { if (pc_cfg.w < 640) pc_cfg.w = 640; if (pc_cfg.h < 360) pc_cfg.h = 360; if (pc_cfg.w > 15360) pc_cfg.w = 15360; if (pc_cfg.h > 4320) pc_cfg.h = 4320; if (pc_cfg.mouse < 0 || pc_cfg.mouse > 10) pc_cfg.mouse = 5; if (pc_cfg.scale < 1 || pc_cfg.scale > 4) pc_cfg.scale = 1; if (pc_cfg.fps < 0) pc_cfg.fps = 60; if (pc_cfg.fps > 1000) pc_cfg.fps = 1000; if (pc_cfg.fps) { if (pc_cfg.fps < 45) pc_cfg.fps = 30; else if (pc_cfg.fps < 60) pc_cfg.fps = 60; } }
 void pc_load(void) {
-    pc_defaults(); pc_cfg.full = PM_BORDERLESS; pc_cfg.fps = 60; pc_cfg.vsync = 0; pc_cfg.scale = 1; pc_cfg.w = pc_desk_w; pc_cfg.h = pc_desk_h;
+    pc_defaults(); pc_cfg.full = PM_BORDERLESS; pc_cfg.fps = 60; pc_cfg.vsync = 0; pc_set_overlay(PERF_OFF); pc_cfg.scale = 1; pc_cfg.w = pc_desk_w; pc_cfg.h = pc_desk_h;
     FILE *f = fopen(FILE_, "r"); char l[128]; int isnew = !f;
     while (f && fgets(l, sizeof l, f)) {
         char *v = strchr(l, '='); if (l[0] == '#' || !v) continue;
         *v++ = 0; v[strcspn(v, "\r\n")] = 0;
         if (!strcmp(l, "resolution")) { int w, h; if (sscanf(v, "%dx%d", &w, &h) == 2) { pc_cfg.w = w; pc_cfg.h = h; } }
+        else if (!strcmp(l, "performance_overlay")) { int mode = atoi(v); pc_set_overlay(mode >= PERF_OFF && mode < PERF_MODES ? mode : PERF_OFF); }
         else if (!strcmp(l, "display")) { for (int i = 0; i < PM_N; i++) if (!strcmp(v, mode_id[i])) pc_cfg.full = i; } else if (!strcmp(l, "internal_resolution")) pc_cfg.scale = atoi(v); else if (!strcmp(l, "fps_cap")) pc_cfg.fps = atoi(v); else if (!strcmp(l, "vsync")) pc_cfg.vsync = atoi(v) != 0; else if (!strcmp(l, "mouse_speed")) pc_cfg.mouse = atoi(v);
         else for (int i = 0; i < A_N; i++) if (!strcmp(l, act_id[i])) { int k = key_of(v); if (k >= 0) pc_cfg.key[i] = (uint16_t)k; }
     }
@@ -74,6 +75,7 @@ void pc_save(void) {
     FILE *f = fopen(FILE_, "w"); if (!f) return;
     fprintf(f, "# Champions of Norrath, PC version. All of this can be set in the game: Options -> PC Settings...\n# resolution: any size; the picture takes its shape, from 4:3 up\nresolution=%dx%d\n# display: window, borderless_window, borderless_fullscreen, fullscreen\ndisplay=%s\n# internal_resolution: 1 to 4: the picture is drawn that many times finer than it is shown (smoother edges, more work for the graphics card)\ninternal_resolution=%d\n# fps_cap: 30, 60 or more; 0: no limit. The game itself always runs at the same speed\nfps_cap=%d\nvsync=%d\nmouse_speed=%d\n",
             pc_cfg.w, pc_cfg.h, mode_id[pc_cfg.full], pc_cfg.scale, pc_cfg.fps, pc_cfg.vsync, pc_cfg.mouse);
+    fprintf(f, "performance_overlay=%d\n", pc_overlay());
     for (int i = 0; i < A_N; i++) fprintf(f, "%s=%s\n", act_id[i], pc_keyname(pc_cfg.key[i]));
     fclose(f);
 }
@@ -214,6 +216,12 @@ void disp_poll_input(void) {}                                 /* read when the g
 void plat_pad_now(int playing) {
     static int was = -1; static float turn; uint16_t b = 0; uint8_t st[4] = {128, 128, 128, 128};      /* RX RY LX LY */
     keytest(); lock();
+    enum { overlay_key = VK_F1 + 2 };  /* F3 on Windows and SDL */
+    int toggle = pc_focused && !ime_on && !pc_bind && hit[overlay_key];
+    if (toggle) {
+        for (int i = 0; i < A_N; ++i) if (pc_cfg.key[i] == overlay_key) toggle = 0;
+        if (toggle) pc_set_overlay((pc_overlay() + 1) % PERF_MODES);
+    }
     if (playing != was) {                                     /* a key that opened a menu does nothing in it until it is pressed again; walking goes on */
         was = pc_play = playing; for (int k = 1; k < 258; k++) if (down[k]) mute[k] = !(playing && (k == pc_cfg.key[A_UP] || k == pc_cfg.key[A_DOWN] || k == pc_cfg.key[A_LEFT] || k == pc_cfg.key[A_RIGHT])); memset(hit, 0, sizeof hit); mdx = 0; turn = 0; }
     memset(held, 0, sizeof held);
@@ -239,6 +247,7 @@ void plat_pad_now(int playing) {
     }
     for (int i = 0; i < 2; i++) if (wheel_t[i] > 0) wheel_t[i]--;
     mdx = 0; memset(hit, 0, sizeof hit); unlock();
+    if (toggle) pc_save();
     b |= controller(st);
     static int off; if (ime_on == 1 || pc_bind) off = 1; else if (!b) off = 0; if (off) { b = 0; memset(st, 128, 4); }      /* writing, or a new key is asked for */
     extern int iop_script_on; if (iop_script_on) return;      /* CON_INPUT drives the pad */

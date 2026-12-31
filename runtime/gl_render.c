@@ -180,11 +180,18 @@ int gq_reserve(uint32_t vhave, uint32_t ihave, uint32_t n, GVtx **v, uint16_t **
 
 unsigned long long gq_work;
 unsigned long long gq_rtgen[GQ_RTGEN];          /* per render target: commands that change it, pushed so far (pushing thread only) */                     /* commands other than presents pushed so far (pushing thread only) */
+#ifndef __vita__
+static PerfSnapshot perf_snapshot(void);
+#endif
 void gq_push(const GCmd *c) { WS(39);
     if ((uint32_t)cq_w - __atomic_load_n(&cqr_p, __ATOMIC_ACQUIRE) >= GQ_CMDS) {   /* the clock only when it waits (a read costs ~0.5 µs on the Vita) */
         WS(48); uint64_t t0 = k_now_ns(); Q_WAIT(cq_w - cq_r >= GQ_CMDS); ee_wait_ns += k_now_ns() - t0;
     }
     cq[cq_w % GQ_CMDS] = *c;
+#ifndef __vita__
+    if (c->op == C_PRESENT || c->op == C_PRESENT_PIX)
+        cq[cq_w % GQ_CMDS].perf = perf_snapshot();
+#endif
     if (c->op == C_PRESENT || c->op == C_PRESENT_PIX) __atomic_add_fetch(&presents, 1, __ATOMIC_SEQ_CST); else gq_work++;
     { int t = c->op == C_DRAW ? c->d.rt : c->op == C_RTCOPY ? c->id2 : (c->op == C_RTUP || c->op == C_RTNEW || c->op == C_RTFREE) ? c->id : -1;
       if (t >= 0 && t < GQ_RTGEN) gq_rtgen[t]++; }
@@ -894,6 +901,7 @@ static void aux_bind(int k, int w, int h) {
     glViewport(0, 0, w, h);
 }
 extern unsigned long long ws_seen, hw_frames; volatile int pc_shot;
+#include "performance.inc"
 static void picture(GLuint t, int tw, int th, int x, int y, int w, int h, int W, int H) {      /* the game's picture in its shape, in the middle of W x H */
     glViewport(0, 0, W, H); glDisable(GL_SCISSOR_TEST); st_blend(0, 0, 0, 0, 0, 0, 0); st_depth(0, 0, 0); st_cmask(15);
     glClearColor(0, 0, 0, 1); glClear(GL_COLOR_BUFFER_BIT);
@@ -904,7 +912,7 @@ static void picture(GLuint t, int tw, int th, int x, int y, int w, int h, int W,
     GVtx q[4] = {{-sx, sy, 0, {0}, u0, v0, 1, 0}, {sx, sy, 0, {0}, u1, v0, 1, 0}, {-sx, -sy, 0, {0}, u0, v1, 1, 0}, {sx, -sy, 0, {0}, u1, v1, 1, 0}};
     glUseProgram(down_prog); glUniform2f(down_px, (u1 - u0) / (W * sx), (v1 - v0) / (H * sy)); cur_prog = NULL; glBindTexture(GL_TEXTURE_2D, t); tex_params(t, 1, 0, 0); set_verts(q, 4); glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
 }
-static void blit_to_window(GLuint t, int tw, int th, int x, int y, int w, int h) {
+static void blit_to_window(GLuint t, int tw, int th, int x, int y, int w, int h, const GCmd *c) {
     static int every = -1; static unsigned n; if (every < 0) every = getenv("CON_SHOT") ? atoi(getenv("CON_SHOT")) : 0;    /* CON_SHOT=<n>: every n-th picture as it is on the screen, frames/w*.bmp; F12: one */
     if (every && ++n % every == 0) pc_shot = 1;
     if (pc_shot) { pc_shot = 0; int W = pc_cfg.w, H = pc_cfg.h; uint32_t *px = malloc((size_t)W * H * 4), *o = malloc((size_t)W * H * 4); static unsigned k; char f[64]; extern void disp_write_bmp(const char *, const uint32_t *, int, int);
@@ -916,6 +924,11 @@ static void blit_to_window(GLuint t, int tw, int th, int x, int y, int w, int h)
     bind_rt(-1);
     plat_gl_size(&win_w, &win_h);
     picture(t, tw, th, x, y, w, h, win_w, win_h);
+    /* Scale the presented rectangle, excluding unused backing texture rows. */
+    if (c->perf.mode) {
+        int rt = c->op == C_PRESENT ? c->id : -1;
+        perf_draw(win_w, win_h, rt < 0 ? w : w * rts[rt].sx, rt < 0 ? h : h * rts[rt].sy, c->perf);
+    } else perf_history.last = 0;
     plat_gl_swap(); plat_gl_pump();
     if (pc_cfg.w * pc_cfg.scale != out_w || pc_cfg.h * pc_cfg.scale != out_h) {        /* another resolution: every target that wants another number of pixels moves over, with its picture */
         out_w = pc_cfg.w * pc_cfg.scale; out_h = pc_cfg.h * pc_cfg.scale; { GLint m = 0; glGetIntegerv(GL_MAX_TEXTURE_SIZE, &m); if (m > 0) tex_max = m; }
@@ -1378,14 +1391,22 @@ static void exec_op(GCmd *c) {
             rs_len = 0; rs_buf[0] = 0;
         }
         if (c->px) read_rect(c->id, c->x, c->y, c->w, c->h, c->px);
+#ifdef __vita__
         blit_to_window(rts[c->id].tex, rts[c->id].w, rts[c->id].h, c->x, c->y, c->w, c->h);
+#else
+        blit_to_window(rts[c->id].tex, rts[c->id].w, rts[c->id].h, c->x, c->y, c->w, c->h, c);
+#endif
         break;
     case C_PRESENT_PIX:
         if (!scratch_tex) glGenTextures(1, &scratch_tex);
         glBindTexture(GL_TEXTURE_2D, scratch_tex);
         glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, c->w, c->h, 0, GL_RGBA, GL_UNSIGNED_BYTE, c->px);
         gq_pxfree(c->px);
+#ifdef __vita__
         blit_to_window(scratch_tex, c->w, c->h, 0, 0, c->w, c->h);
+#else
+        blit_to_window(scratch_tex, c->w, c->h, 0, 0, c->w, c->h, c);
+#endif
         break;
     case C_SYNC: glFinish(); break;
     case C_RTCOPY: rt_copy(c); break;
