@@ -36,7 +36,7 @@ These are fixed, so no change can lock you out of a menu.
 
 It can be plugged in while the game runs.
 
-- **Windows:** any XInput controller (Xbox and compatible). With no XInput pad connected, the game also reads a DualShock 4 over USB (Share = Select, Options = Start). For Bluetooth or other PlayStation controllers, use Steam Input.
+- **Windows:** any XInput controller (Xbox and compatible). With no XInput pad connected, the game also reads a DualShock 4 over USB (Share = Select, Options = Start). For multiple controllers and native Bluetooth DS4 input, see [local co-op](FEATURES.md#local-co-op-on-windows-experimental). For other PlayStation controllers, use Steam Input.
 - **Linux and macOS:** every controller SDL 2 knows, Xbox and PlayStation ones among them.
 
 | Controller | PS2 | In play |

@@ -4,6 +4,9 @@
    leaves differ (dead after a call in GCC-compiled code). Floats: the same operations in the same order, and the ARM build
    already runs EE floats as plain IEEE floats (ee.h ee_fopF), so the results are the same bit for bit.
    CON_HLEGCHECK=1: run the generated function as well and compare v0 ("[hlegame]" lines). CON_NOHLEG=1: always the generated one. */
+#ifdef _WIN32
+#include "local_pad.h"
+#endif
 #ifdef __vita__
 #include <psp2/kernel/threadmgr.h>
 #else
@@ -756,6 +759,15 @@ int hle_drawAddToList(R5900 *c) {                        /* (packet, bucket, tex
     if (!(uint32_t)c->r[6] && b.x0 <= WS_X0 + 16 && b.x1 >= WS_X0 + WS_W - 48) { ws_nw++; return 0; }   /* no texture, the whole width */
     int m = WS_X0 + WS_W / 2;
     if (ws_ctx == 2) m = (b.x0 + b.x1) / 2;
+#ifdef _WIN32
+    /* The inner co-op frames reach the center gap. Keep them with their
+       fills and badges, allowing for transparent padding across the middle. */
+    else if (ws_ctx == 1 && local_coop()) {
+        int mid = (b.x0 + b.x1) / 2;
+        if (b.x1 <= m || (mid < m - WS_W / 20 && b.x1 <= m + WS_W / 40)) m = WS_X0;
+        else if (b.x0 >= m || (mid > m + WS_W / 20 && b.x0 >= m - WS_W / 40)) m = WS_X0 + WS_W;
+    }
+#endif
     else if (ws_ctx == 1) { if (b.x1 < WS_X0 + WS_W * 45 / 100) m = WS_X0; else if (b.x0 > WS_X0 + WS_W * 55 / 100) m = WS_X0 + WS_W; }
     ws_np[ws_ctx]++;
     ws_walk(p, e, &b, 1, m, ws_ctx != 2);
