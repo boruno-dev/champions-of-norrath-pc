@@ -85,7 +85,7 @@ The PS Vita version is in a [repository of its own](https://github.com/boruno-de
 
 ## Legal
 
-This is a fan project without any connection to the makers or owners of the game. *Champions of Norrath* and its names belong to their owners. Do not
+This is a fan project without any connection to the makers or owners of the game. *Champions of Norrath* and its names belong to their owners. The picture and the logo on the icon come from the game's cover and title screen and belong to its owners. Do not
 ask for or share disc images, the game's executable, the generated sources or programs made from them: they contain the game's code.
 
 Third-party code: [Monocypher](runtime/net/LICENCE.md) (BSD-2-Clause or CC0).
