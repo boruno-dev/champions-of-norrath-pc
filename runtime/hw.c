@@ -76,6 +76,9 @@ void hw_t0_mark_now(void) { t0_mark = timer_count(&tm[0], k_now_ns()); }
 #define VBLANK_LEN_NS 1430000ull
 static uint64_t next_vbon, next_vbof; uint64_t hw_period = VBLANK_PERIOD_NS;      /* hw_period: shorter while the PC version shows more than 60 pictures a second (hle_fps.c) */
 unsigned long long hw_frames;
+#ifdef _WIN32
+uint64_t hw_next_vblank_ns(void) { return next_vbon; }
+#endif
 
 /* The game ahead of the clock (24 Dec). Its vblanks came at the real times, so what a short frame left over was slept away and a single frame of
    40 ms always cost the screen a third vblank. Now, while the game has nothing to do but wait for a vblank, that one may come up to hw_lead

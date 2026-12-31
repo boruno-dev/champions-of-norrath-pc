@@ -177,10 +177,75 @@ uint64_t k_idle_ns;                           /* no EE thread could run (CON_TIM
 static uint64_t k_idle_why[1024];             /* that time by the main thread's wait (type * 256 + id) */
 /* idle EE: wait up to us, or until another thread raises something (k_wake) */
 static pthread_mutex_t kw_m = PTHREAD_MUTEX_INITIALIZER; static pthread_cond_t kw_c = PTHREAD_COND_INITIALIZER; static int kw_flag, kw_sl;
-/* (23 Dec) the flag first, then a look whether the EE sleeps at all: called for each DMA (~57 a frame), nearly always while it runs */
-void k_wake(void) { __atomic_store_n(&kw_flag, 1, __ATOMIC_SEQ_CST); if (!__atomic_load_n(&kw_sl, __ATOMIC_SEQ_CST)) return;
-    pthread_mutex_lock(&kw_m); pthread_cond_signal(&kw_c); pthread_mutex_unlock(&kw_m); }
+#if defined(_WIN32) && defined(CREATE_WAITABLE_TIMER_HIGH_RESOLUTION)
+#define KW_WIN_TIMER 2  /* kw_sl: 0 running, 1 condition variable, 2 interruptible timer */
+static HANDLE kw_timer, kw_event;
+
+/* One EE thread runs at a time. Keep its auto-reset wake event alive for
+   the process lifetime, since a worker can still be about to signal it. */
+static void kw_init(void) {
+    kw_timer = CreateWaitableTimerExW(NULL, NULL, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,
+                                      TIMER_MODIFY_STATE | SYNCHRONIZE);
+    if (!kw_timer) return;
+    kw_event = CreateEventW(NULL, FALSE, FALSE, NULL);
+    if (!kw_event) { CloseHandle(kw_timer); kw_timer = NULL; }
+}
+
+static void kw_precise(int us) {
+    if (__atomic_exchange_n(&kw_flag, 0, __ATOMIC_SEQ_CST)) return;
+    uint64_t now = k_now_ns(), vb = hw_next_vblank_ns();
+    if (vb <= now) return;
+
+    /* Keep polling for non-video interrupts. Only spin for the last
+       120 us of a vblank that falls inside this poll. */
+    const uint64_t spin = 120000;
+    uint64_t limit = now + (uint64_t)us * 1000;
+    uint64_t until = vb - now > spin ? vb - spin : now;
+    if (until > limit) until = limit;
+
+    /* Publish the wait before rechecking the flag so a concurrent DMA
+       completion either sets the event or skips the wait entirely. */
+    __atomic_store_n(&kw_sl, KW_WIN_TIMER, __ATOMIC_SEQ_CST);
+    if (!__atomic_load_n(&kw_flag, __ATOMIC_SEQ_CST)) {
+        now = k_now_ns();
+        if (now < until) {
+            LARGE_INTEGER due;
+            due.QuadPart = -(LONGLONG)((until - now + 99) / 100); /* relative, 100 ns units */
+            HANDLE handles[] = {kw_event, kw_timer};
+            DWORD result = WAIT_FAILED;
+            if (SetWaitableTimer(kw_timer, &due, 0, NULL, NULL, FALSE))
+                result = WaitForMultipleObjects(2, handles, FALSE, 10);
+            if (result == WAIT_OBJECT_0) goto done;
+            if (result != WAIT_OBJECT_0 + 1) {
+                /* Recheck interrupts now. Subsequent polls use the original wait. */
+                CloseHandle(kw_timer);
+                kw_timer = NULL;
+                goto done;
+            }
+        }
+        if (vb <= limit)
+            while (!__atomic_load_n(&kw_flag, __ATOMIC_SEQ_CST) && k_now_ns() < vb) YieldProcessor();
+    }
+done:
+    __atomic_store_n(&kw_sl, 0, __ATOMIC_SEQ_CST);
+    __atomic_store_n(&kw_flag, 0, __ATOMIC_SEQ_CST);
+}
+#endif
+
+/* Check the flag first: most DMA completions happen while the EE runs. */
+void k_wake(void) {
+    __atomic_store_n(&kw_flag, 1, __ATOMIC_SEQ_CST);
+    int sleeping = __atomic_load_n(&kw_sl, __ATOMIC_SEQ_CST);
+    if (!sleeping) return;
+#ifdef KW_WIN_TIMER
+    if (sleeping == KW_WIN_TIMER) { SetEvent(kw_event); return; }
+#endif
+    pthread_mutex_lock(&kw_m); pthread_cond_signal(&kw_c); pthread_mutex_unlock(&kw_m);
+}
 static void k_idle_wait(int us) {
+#ifdef KW_WIN_TIMER
+    if (kw_timer) { kw_precise(us); return; }
+#endif
     pthread_mutex_lock(&kw_m); __atomic_store_n(&kw_sl, 1, __ATOMIC_SEQ_CST);
     if (!__atomic_load_n(&kw_flag, __ATOMIC_SEQ_CST)) {
         struct timespec ts; clock_gettime(CLOCK_REALTIME, &ts);
@@ -839,6 +904,9 @@ R5900 *k_init(uint8_t *ram, uint8_t *spr, uint8_t *vu0mem) {
     m->ctx.vf[0].f[3] = 1.0f;
     g_cur = 1;
     hw_init();
+#ifdef KW_WIN_TIMER
+    kw_init();
+#endif
     pthread_t wd;
     pthread_create(&wd, 0, watchdog, 0);
     pthread_detach(wd);

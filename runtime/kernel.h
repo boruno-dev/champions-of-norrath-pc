@@ -12,6 +12,9 @@ extern uint32_t hw_dmac_stat;
 extern uint32_t hw_intc_edge, hw_dmac_edge;          /* newly raised: delivered once, stat bits stay for polling */                     /* D_STAT: bits 0-9 channel done, 16-25 channel mask */
 extern uint64_t hw_gs_csr;
 void hw_update(uint64_t now);                     /* advance timers and vblank to `now`, raising INTC bits */
+#ifdef _WIN32
+uint64_t hw_next_vblank_ns(void);
+#endif
 void hw_init(void);
 
 /* graphics front end (gif.c) */
