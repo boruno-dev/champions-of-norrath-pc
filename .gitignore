@@ -9,6 +9,7 @@
 !/server/
 !/tests/
 !/docs/
+!/icon/
 !/data/
 /data/*
 !/data/functions.tsv

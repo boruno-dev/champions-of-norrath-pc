@@ -100,6 +100,7 @@ static HWND make_window(int visible) {
     WNDCLASSA wc = {0};
     wc.lpfnWndProc = wnd_proc; wc.hInstance = GetModuleHandle(NULL); wc.lpszClassName = "con_gs";
     wc.hCursor = LoadCursor(NULL, IDC_ARROW); wc.hbrBackground = (HBRUSH)GetStockObject(BLACK_BRUSH);
+    wc.hIcon = LoadIconA(wc.hInstance, MAKEINTRESOURCEA(1));      /* icon/conr.rc */
     RegisterClassA(&wc);
     HWND w = CreateWindowA("con_gs", "Champions of Norrath", WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, 960, 720, NULL, NULL, wc.hInstance, NULL);
     RAWINPUTDEVICE rd = {1, 2, 0, w}; if (visible) RegisterRawInputDevices(&rd, 1, sizeof rd);

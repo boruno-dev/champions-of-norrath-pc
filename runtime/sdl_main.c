@@ -177,7 +177,7 @@ int main(int argc, char **argv) {
         folder(); if (!freopen("log.txt", "w", stderr)) return 1; setvbuf(stderr, 0, _IONBF, 0);
         if (access("SLUS_205.65", R_OK) || access("conr.iso", R_OK)) {
             fprintf(stderr, "SLUS_205.65 or conr.iso is missing\n");
-            SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION, "Champions of Norrath", "Two files of your own copy of the game (USA) have to lie beside this program:\n\nSLUS_205.65\ncon.iso\n\nThe setup guide says how to get them.", NULL); return 1; }
+            SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION, "Champions of Norrath", "Two files of your own copy of the game (USA) have to lie beside this program:\n\nSLUS_205.65\nconr.iso\n\nThe setup guide says how to get them.", NULL); return 1; }
     }
     setenv("CON_REPLAY", "1", 0); atexit(at_exit);
     if (!(quiet && soft)) {

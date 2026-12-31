@@ -191,7 +191,7 @@ int con_main(int argc, char **argv) {                 /* on a thread of its own;
         char d[MAX_PATH]; GetModuleFileNameA(NULL, d, sizeof d); char *b = strrchr(d, '\\'); if (b) *b = 0; SetCurrentDirectoryA(d);
         freopen("log.txt", "w", stderr); setvbuf(stderr, 0, _IONBF, 0);
         if (GetFileAttributesA(elf) == INVALID_FILE_ATTRIBUTES || GetFileAttributesA(isop) == INVALID_FILE_ATTRIBUTES) {
-            MessageBoxA(NULL, "Two files of your own copy of the game (USA) have to lie beside this program:\n\nSLUS_205.65\ncon.iso\n\nThe setup guide says how to get them.", "Champions of Norrath", MB_ICONINFORMATION); return 1; }
+            MessageBoxA(NULL, "Two files of your own copy of the game (USA) have to lie beside this program:\n\nSLUS_205.65\nconr.iso\n\nThe setup guide says how to get them.", "Champions of Norrath", MB_ICONINFORMATION); return 1; }
     }
     if (!getenv("CON_REPLAY")) putenv("CON_REPLAY=1");
 #endif
