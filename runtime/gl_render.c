@@ -361,23 +361,41 @@ static const char *vs_mesh_src =
     "#elif defined(EXACT)\n  v_stq = float3(E * u_env.xy + u_env.z + a_uv * u_env.w, 1.0);\n#else\n  v_stq = (E * u_env.xy + u_env.z + a_uv * u_env.w) * u_tm.xy + u_tm.zw;\n#endif\n"
     "}\n";
 #else
-#define FS_MAIN "varying vec4 v_col; varying vec3 v_stq; varying float v_fog; varying vec2 v_xy;\nvoid main() {\n"
+#define SPR_VARYING "\n#ifdef SPR_BOUNDS\nuniform vec2 u_field;\nvarying vec4 v_bounds;\n#endif\n"
+/* Only the stacked field layout uses the quarter-texel origin and the
+   second field from H to 2H. Leave glyphs and other atlas rectangles
+   at their interpolated UVs. For fields, compare Y against the integer
+   scissor before the GS half-pixel translation, so clipped rows meet. */
+#define SPR_COORDS \
+    "#ifdef SPR_BOUNDS\n" \
+    "  vec2 uv = a_stq.xy, opposite = vec2(a_stq.z, a_fog);\n" \
+    "  vec2 lo = min(uv, opposite), hi = max(uv, opposite);\n" \
+    "  if (uv.y < opposite.y) gl_Position.y -= u_field.y * u_vp.y;\n" \
+    "  v_bounds = vec4(lo, hi);\n" \
+    "  if (u_field.x > 0.0 || (lo.x == 0.25 && fract(hi.x) == 0.25 && (lo.y == 0.25 || (lo.y > 0.0 && hi.y == 2.0 * lo.y)))) {\n" \
+    "    vec2 first = floor(lo) + 0.5;\n" \
+    "    v_bounds = vec4(first, max(first, floor(hi) - 0.5));\n" \
+    "    v_xy.y -= 0.5;\n" \
+    "  }\n" \
+    "  v_stq = vec3(uv, 1.0);\n" \
+    "#endif\n"
+#define FS_MAIN SPR_VARYING "varying vec4 v_col; varying vec3 v_stq; varying float v_fog; varying vec2 v_xy;\nvoid main() {\n"
 static const char *vs_src =
     "attribute vec3 a_pos; attribute vec4 a_col; attribute vec3 a_stq; attribute float a_fog;\n"
     "uniform vec2 u_vp;\n"
-    "varying vec4 v_col; varying vec3 v_stq; varying float v_fog; varying vec2 v_xy;\n"
+    SPR_VARYING "varying vec4 v_col; varying vec3 v_stq; varying float v_fog; varying vec2 v_xy;\n"
     "void main() {\n"
     "  gl_Position = vec4(a_pos.x * u_vp.x - 1.0, a_pos.y * u_vp.y - 1.0, a_pos.z * 2.0 - 1.0, 1.0);\n"
-    "  v_col = a_col; v_stq = a_stq; v_fog = a_fog; v_xy = a_pos.xy;\n"
+    "  v_col = a_col; v_stq = a_stq; v_fog = a_fog; v_xy = a_pos.xy;\n" SPR_COORDS
     "}\n";
 /* CON_VITAZ=1: the Vita build's depth convention (1 - z, LEQUAL, clear 1), to test it on the PC */
 static const char *vs_src_vz =
     "attribute vec3 a_pos; attribute vec4 a_col; attribute vec3 a_stq; attribute float a_fog;\n"
     "uniform vec2 u_vp;\n"
-    "varying vec4 v_col; varying vec3 v_stq; varying float v_fog; varying vec2 v_xy;\n"
+    SPR_VARYING "varying vec4 v_col; varying vec3 v_stq; varying float v_fog; varying vec2 v_xy;\n"
     "void main() {\n"
     "  gl_Position = vec4(a_pos.x * u_vp.x - 1.0, a_pos.y * u_vp.y - 1.0, (1.0 - a_pos.z) * 2.0 - 1.0, 1.0);\n"
-    "  v_col = a_col; v_stq = a_stq; v_fog = a_fog; v_xy = a_pos.xy;\n"
+    "  v_col = a_col; v_stq = a_stq; v_fog = a_fog; v_xy = a_pos.xy;\n" SPR_COORDS
     "}\n";
 #endif
 
@@ -393,6 +411,13 @@ static const char *fs_body =
     "#elif WMS == 2\n  uv.x = mod(floor(uv.x), u_region.x + 1.0) + u_region.y + 0.5;\n#endif\n"
     "#if WMT == 1\n  uv.y = clamp(uv.y, u_region.z, u_region.w + 0.999);\n"
     "#elif WMT == 2\n  uv.y = mod(floor(uv.y), u_region.z + 1.0) + u_region.w + 0.5;\n#endif\n"
+#ifndef __vita__
+    "#if WMS == 3\n  uv.x = min(uv.x, u_region.x);\n#endif\n"
+    "#ifdef SPR_BOUNDS\n"
+    "  if (u_field.x > 0.0) uv -= vec2(0.25, v_bounds.y > 1.0 ? u_field.x : 0.25);\n"
+    "  else uv = clamp(uv, v_bounds.xy, v_bounds.zw);\n"
+    "#endif\n"
+#endif
     "  vec4 t = texture2D(u_tex, (uv - u_texorg) * u_texinv);\n"
     "#if RTA == 1\n  t.a = t.a * (128.0 / 255.0);\n"
     "#elif RTA == 2\n  t.a = (t.a >= 0.5 ? u_ta1 : u_ta0) / 255.0;\n"
@@ -527,7 +552,11 @@ static const char *copy_fs =
 #ifdef CON_GXM
 #include "gxm_be.inc"
 #else
-typedef struct { uint32_t key; GLuint prog; GLint vp, tex, texscale, texorg, texinv, region, aref, fix, ta0, ta1, fogcol, sc, ma, menv, mlt, mm; } Prog;
+typedef struct { uint32_t key; GLuint prog; GLint vp, tex, texscale, texorg, texinv, region, aref, fix, ta0, ta1, fogcol, sc, ma, menv, mlt, mm;
+#ifndef __vita__
+    GLint field_height;
+#endif
+} Prog;
 #define MAX_PROG 512
 static Prog progs[MAX_PROG]; static int nprogs;
 static GLuint blit_prog, copy_prog; static GLint blit_tex;
@@ -576,16 +605,30 @@ static Prog *get_prog(uint32_t key) {
              !!(key & K_TME), (key >> 1) & 3, !!(key & K_TCC), !!(key & K_FGE), (key >> 5) & 7, !!(key & K_AINV),
              (key >> 9) & 3, (key >> 11) & 3, (key >> 13) & 3, (key >> 15) & 3, !!(key & K_TEXA0), !!(key & K_SCIS));
     if (!vs_main) vs_main = compile(GL_VERTEX_SHADER, GLSL_HDR, vs_src);
+#ifndef __vita__
+    GLuint vs = vs_main;
+    if (key & K_UV_BOUNDS) {
+        static GLuint sprite_vs;
+        if (!sprite_vs) sprite_vs = compile(GL_VERTEX_SHADER, GLSL_HDR "#define SPR_BOUNDS\n", vs_src);
+        vs = sprite_vs;
+        strcat(hdr, "#define SPR_BOUNDS\n");
+    }
+#endif
     Prog *p = &progs[nprogs++];
     p->key = key;
 #ifdef __vita__
     static GLuint vs_meshes[2]; GLuint vs_mesh = 0;
     if (key & K_MESH) { int pl = (key & K_PLIT) != 0; if (!vs_meshes[pl]) vs_meshes[pl] = compile(GL_VERTEX_SHADER, pl ? GLSL_HDR "#define PLIT\n" : GLSL_HDR, vs_mesh_src); vs_mesh = vs_meshes[pl]; }
     if (key & K_MESH) p->prog = link_prog(vs_mesh, compile(GL_FRAGMENT_SHADER, hdr, fs_body), vs_mesh_src); else
-#endif
     p->prog = link_prog(vs_main, compile(GL_FRAGMENT_SHADER, hdr, fs_body), vs_src);
+#else
+    p->prog = link_prog(vs, compile(GL_FRAGMENT_SHADER, hdr, fs_body), vs_src);
+#endif
 #define U(f, n) p->f = glGetUniformLocation(p->prog, n)
     U(vp, "u_vp"); U(tex, "u_tex"); U(texscale, "u_texscale"); U(texorg, "u_texorg"); U(texinv, "u_texinv"); U(region, "u_region");
+#ifndef __vita__
+    if (key & K_UV_BOUNDS) U(field_height, "u_field");
+#endif
     U(aref, "u_aref"); U(fix, "u_fix"); U(ta0, "u_ta0"); U(ta1, "u_ta1"); U(fogcol, "u_fogcol"); U(sc, "u_sc");
 #ifdef __vita__
     if (key & K_MESH) { U(ma, "u_a"); U(menv, "u_env"); U(mlt, "u_lt"); U(mm, "u_m"); }
@@ -755,7 +798,64 @@ static const uint16_t *mg_ix; static uint32_t mg_icnt; static int mg_on = -1; st
 static uint64_t n_verts_dp, loop_ns; static int dp_on = -1; static uint64_t dp_ns[7], dp_n, dp_t, dp_rtsw;
 static Prog *vp_prog; static float vp_x, vp_y;      /* u_vp last set, per program */
 #define DP(i) do { if (dp_on) { uint64_t t_ = k_now_ns(); dp_ns[i] += t_ - dp_t; dp_t = t_; } } while (0)
+#ifndef __vita__
+#include "sprite_hd.inc"
+
+typedef struct { GLuint name; int rows; } FontLink;
+static FontLink font_link[MAX_TEX];
+
+static GLuint font_texture(const uint32_t *pixels, int height, int stride, uint32_t version) {
+    static uint32_t versions[FH_N];
+    static int heights[FH_N];
+    if (!version) return 0;
+    int k = 0;
+    while (k < FH_N && versions[k]) {
+        if (versions[k] == version && heights[k] == height) return tex_hi[k];
+        ++k;
+    }
+    if (k == FH_N) return 0;
+    uint32_t *m = font_make(pixels, NULL, height, stride);
+    if (!m) return 0;
+    glGenTextures(1, &tex_hi[k]);
+    glBindTexture(GL_TEXTURE_2D, tex_hi[k]);
+    glTexParameteri(GL_TEXTURE_2D, 0x8191 /* GL_GENERATE_MIPMAP */, 1);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 256 * FH_S, height * FH_S, 0, GL_RGBA, GL_UNSIGNED_BYTE, m);
+    free(m);
+    versions[k] = version;
+    heights[k] = height;
+    return tex_hi[k];
+}
+
+/* A growing texture can contain the same font under several upload sizes.
+   Infer its field stride from two draws of the same character. Use only
+   the font rows for the cache key and retain the original for other art. */
+static GLuint font_for_draw(const GDraw *d, const GVtx *v, const uint16_t *ix, unsigned n, int *height) {
+    FontLink *link = &font_link[d->tex];
+    if (link->rows < 0 || d->texorg[0] || d->texorg[1] ||
+        d->texscale[0] != 1 || d->texscale[1] != 1) return 0;
+    if (!link->rows) {
+        int stride = glyph_stride(v, ix, n, *height);
+        if (!stride) return 0;
+        uint32_t *pixels = sprite_pixels(d->tex, 256, stride);
+        if (!pixels) return 0;
+        link->name = font_texture(pixels, stride * 2, stride, font_version(pixels, NULL, stride));
+        free(pixels);
+        link->rows = link->name ? stride * 2 : -1;
+        if (!link->name) return 0;
+    }
+    for (unsigned i = 0; i < n; ++i) {
+        float t = sprite_vertex(v, ix, i)->t;
+        if (t < 0 || t > link->rows) return 0;
+    }
+    *height = link->rows;
+    return link->name;
+}
+
+static void draw_run(const GCmd *c, const uint16_t *ix, unsigned count) {
+#else
 static void do_draw(const GCmd *c) {
+#endif
     const GDraw *d = &c->d;
     if (d->rt < 0 || !rts[d->rt].fbo) return;
     if (dp_on < 0) dp_on = getenv("CON_DRAWPROF") != NULL;
@@ -768,8 +868,26 @@ static void do_draw(const GCmd *c) {
     int x0 = d->sc[0] < 0 ? 0 : d->sc[0], y0 = d->sc[1] < 0 ? 0 : d->sc[1];
     int x1 = d->sc[2] >= w ? w - 1 : d->sc[2], y1 = d->sc[3] >= h ? h - 1 : d->sc[3];
     if (x1 < x0 || y1 < y0) return;                        /* nothing on the target */
+#ifndef __vita__
+    const GVtx *v = &gq_vring[c->vofs % GQ_VERTS];
+    static SpritePanel panel;
+    if ((d->key & K_UV_BOUNDS) && d->blend) {
+        y1 = sprite_panel_clip(&panel, d, v, ix, count, y1);
+    } else panel.state = 0;
+#endif
     int scis = x0 > 0 || y0 > 0 || x1 < w - 1 || y1 < h - 1;
     uint32_t key = d->key | (scis ? K_SCIS : 0);
+#ifndef __vita__
+    float tile_edge = 0;
+    static SpriteJoin join;
+    if (!(key & K_UV_BOUNDS)) join.state = 0;
+    if (count == SPR_QUAD && d->prim == GP_TRI && !d->tex_rt && d->blend &&
+        (key & K_TME) && !(key & (K_UV_BOUNDS | K_SPR | K_FGE | K_WMS(3))) &&
+        d->texscale[0] == 1 && !d->texorg[0]) {
+        tile_edge = sprite_tile_edge(sprite_vertex(v, ix, 0), sprite_vertex(v, ix, 4), tex_w[d->tex]);
+        if (tile_edge) key |= K_WMS(3);
+    }
+#endif
     Prog *p = get_prog(key);
     if (p != cur_prog) { glUseProgram(p->prog); cur_prog = p; }
     { float vx = 2.0f / rts[d->rt].w, vy = 2.0f / rts[d->rt].h;
@@ -809,18 +927,41 @@ static void do_draw(const GCmd *c) {
                 fb_n++; fb_ns += k_now_ns() - fb0;
             }
         } else { t = tex_name[d->tex]; tw = tex_w[d->tex]; th = tex_h[d->tex]; }
-        glBindTexture(GL_TEXTURE_2D, t);
 #ifndef __vita__
-        /* more pixels than the game thinks: its unfiltered textures (HUD, letters, icons) would show as blocks */
-        static int nosm = -1; if (nosm < 0) nosm = getenv("CON_NOSMOOTH") != NULL;
-        tex_params(t, d->linear || (!nosm && !d->tex_rt && rts[d->rt].sx * rts[d->rt].sy > 1), d->wrap_s, d->wrap_t);
+        int linear = d->linear, wrap_s = d->wrap_s, wrap_t = d->wrap_t;
+        /* Smooth unfiltered HUD textures when the render target is enlarged. */
+        static int nosm = -1;
+        if (nosm < 0) nosm = getenv("CON_NOSMOOTH") != NULL;
+        if (!nosm && !d->tex_rt && rts[d->rt].sx * rts[d->rt].sy > 1) linear = 1;
+        if (key & K_UV_BOUNDS) {
+            GLuint font = !d->tex_rt && tw == 256 && th > 144 && th <= 256 ? font_for_draw(d, v, ix, count, &th) : 0;
+            if (font) t = font;
+            SpriteEntry *hd = font ? NULL : sprite_prepare(d, v, ix, &count);
+            int extend = hd && sprite_join(&join, d, sprite_vertex(v, ix, 0), 2 * hd->h);
+            if (!hd) join.state = 0;
+            glUniform2f(p->field_height, hd ? (float)hd->h : 0.f, (float)extend);
+            if (hd) {
+                t = hd->name;
+                tw = hd->w;
+                th = hd->h;
+                linear = 1;
+                wrap_s = wrap_t = 0;
+            }
+        }
+        glBindTexture(GL_TEXTURE_2D, t);
+        tex_params(t, linear, wrap_s, wrap_t);
 #else
+        glBindTexture(GL_TEXTURE_2D, t);
         tex_params(t, d->linear, d->wrap_s, d->wrap_t);
 #endif
         glUniform2f(p->texscale, d->texscale[0], d->texscale[1]);
         glUniform2f(p->texorg, d->texorg[0], d->texorg[1]);
         glUniform2f(p->texinv, 1.0f / tw, 1.0f / th);
+#ifdef __vita__
         glUniform4f(p->region, d->region[0], d->region[1], d->region[2], d->region[3]);
+#else
+        glUniform4f(p->region, tile_edge ? tile_edge : d->region[0], d->region[1], d->region[2], d->region[3]);
+#endif
         glUniform1f(p->ta0, d->ta0); glUniform1f(p->ta1, d->ta1);
     }
     DP(2);
@@ -838,14 +979,19 @@ static void do_draw(const GCmd *c) {
     if (d->ztest) st_depth(1, zf[d->zfunc], d->zwrite); else st_depth(0, 0, 0);
     if (scis) glUniform4f(p->sc, (float)x0, (float)y0, (float)(x1 + 1), (float)(y1 + 1));
     DP(3);
-    const GVtx *v = &gq_vring[c->vofs % GQ_VERTS];
 #ifdef __vita__
+    const GVtx *v = &gq_vring[c->vofs % GQ_VERTS];
+
     if (key & K_MESH) set_mesh(p, v, c->vcnt, c->id); else
 #endif
     set_verts(v, c->vcnt);
     DP(4);
+#ifdef __vita__
     if (mg_ix) draw_indexed(mg_ix, mg_icnt);              /* a merged draw (mg_run) */
     else if (c->icnt) draw_indexed(&gq_iring[c->iofs % GQ_IDX], c->icnt);
+#else
+    if (ix) draw_indexed(ix, count);
+#endif
     else glDrawArrays(d->prim == GP_TRI ? GL_TRIANGLES : d->prim == GP_LINE ? GL_LINES : GL_POINTS, 0, (GLsizei)c->vcnt);
     {   /* CON_DRAWEXTRA=n (experiment): n more draws with the same state and no pixels (a degenerate triangle) */
         static int extra = -1; if (extra < 0) extra = getenv("CON_DRAWEXTRA") ? atoi(getenv("CON_DRAWEXTRA")) : 0;
@@ -860,6 +1006,29 @@ static void do_draw(const GCmd *c) {
         if (d->rt != 0 && rs_len < sizeof rs_buf - 200) rs_len += snprintf(rs_buf + rs_len, sizeof rs_buf - rs_len, " [v%u key %x tex %d%s z%d bl%d sc%d,%d-%d,%d]", c->vcnt, d->key, d->tex, d->tex_rt ? "rt" : "", d->ztest, d->blend, d->sc[0], d->sc[1], d->sc[2], d->sc[3]); }
     DP(5);
 }
+
+#ifndef __vita__
+static void do_draw(const GCmd *c) {
+    const uint16_t *ix = mg_ix ? mg_ix : c->icnt ? &gq_iring[c->iofs % GQ_IDX] : NULL;
+    unsigned n = mg_ix ? mg_icnt : c->icnt ? c->icnt : c->vcnt;
+    const GDraw *d = &c->d;
+    if ((d->key & K_UV_BOUNDS) && n % SPR_PAIR == SPR_QUAD && n > SPR_PAIR &&
+        sprite_candidate(d) && !font_link[d->tex].name) {
+        unsigned cut = sprite_split(&gq_vring[c->vofs % GQ_VERTS], ix, n,
+                                    tex_w[d->tex], tex_h[d->tex]);
+        if (cut) {
+            /* Preserve order. Indexed runs share the original vertex base. */
+            GCmd part = *c;
+            if (!ix) part.vcnt = cut;
+            draw_run(&part, ix, cut);
+            if (!ix) { part.vofs += cut; part.vcnt = n - cut; }
+            draw_run(&part, ix ? ix + cut : NULL, n - cut);
+            return;
+        }
+    }
+    draw_run(c, ix, n);
+}
+#endif
 
 /* RT id rect (x, y, w, h) -> RT id2 at (dx, dy), texel for texel (a GS local -> local transfer kept on the GPU) */
 static void rt_copy(GCmd *c) {
@@ -917,6 +1086,7 @@ static void blit_to_window(GLuint t, int tw, int th, int x, int y, int w, int h)
     plat_gl_size(&win_w, &win_h);
     picture(t, tw, th, x, y, w, h, win_w, win_h);
     plat_gl_swap(); plat_gl_pump();
+    sprite_sync();
     if (pc_cfg.w * pc_cfg.scale != out_w || pc_cfg.h * pc_cfg.scale != out_h) {        /* another resolution: every target that wants another number of pixels moves over, with its picture */
         out_w = pc_cfg.w * pc_cfg.scale; out_h = pc_cfg.h * pc_cfg.scale; { GLint m = 0; glGetIntegerv(GL_MAX_TEXTURE_SIZE, &m); if (m > 0) tex_max = m; }
         for (int i = 0; i < MAX_RT; i++) if (rts[i].tex) { int a, b; rt_scale(rts[i].w, &a, &b); if (a != rts[i].sx || b != rts[i].sy) rt_new(i, rts[i].w, rts[i].h, i); }
@@ -1306,15 +1476,16 @@ static void exec_op(GCmd *c) {
     case C_TEX: {
         int id = c->id;
 #ifndef __vita__
-        { static uint32_t ver[FH_N]; static uint8_t is[MAX_TEX]; if (is[id]) tex_name[id] = 0;            /* the letters, finer (font_hi.c): one texture for all copies of them */
-          uint32_t v = font_hi(c->px, NULL, c->w, c->h); int k = 0; while (v && k < FH_N && ver[k] && ver[k] != v) k++;
-          is[id] = v && k < FH_N;
-          if (is[id]) {
-              if (!ver[k]) { uint32_t *m = font_make(c->px, NULL); ver[k] = v; glGenTextures(1, &tex_hi[k]); glBindTexture(GL_TEXTURE_2D, tex_hi[k]); glTexParameteri(GL_TEXTURE_2D, 0x8191 /* GL_GENERATE_MIPMAP */, 1);
-                  glPixelStorei(GL_UNPACK_ALIGNMENT, 4); glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 256 * FH_S, 144 * FH_S, 0, GL_RGBA, GL_UNSIGNED_BYTE, m); free(m); }
-              if (tex_name[id]) glDeleteTextures(1, &tex_name[id]);
-              tex_name[id] = tex_hi[k]; tex_w[id] = 256; tex_h[id] = 144; tp_tex = 0xffffffffu; gq_pxfree(c->px); break;
-          } }
+        sprite_forget(id);
+        font_link[id] = (FontLink){0};
+        if (is_hi(tex_name[id])) tex_name[id] = 0;
+        uint32_t version = font_hi(c->px, NULL, c->w, c->h);
+        GLuint font = version ? font_texture(c->px, 144, 70, version) : 0;
+        if (font) {
+            if (tex_name[id]) glDeleteTextures(1, &tex_name[id]);
+            tex_name[id] = font; tex_w[id] = c->w; tex_h[id] = c->h;
+            tp_tex = 0xffffffffu; gq_pxfree(c->px); break;
+        }
 #endif
         if (!tex_name[id]) { glGenTextures(1, &tex_name[id]); tex_w[id] = tex_h[id] = 0; }
         glBindTexture(GL_TEXTURE_2D, tex_name[id]);
@@ -1341,10 +1512,18 @@ static void exec_op(GCmd *c) {
             tex_w[id] = c->w; tex_h[id] = c->h;
         } else glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, c->w, c->h, GL_RGBA, GL_UNSIGNED_BYTE, c->px);
         { GLenum e = glGetError(); if (e != GL_NO_ERROR) { if (tex_errs++ < 5) fprintf(stderr, "[gl] texture %dx%d upload failed: %x\n", c->w, c->h, e); tex_w[id] = tex_h[id] = 0; } }
+#ifndef __vita__
+        if (sprite_keep(c)) break;
+#endif
         gq_pxfree(c->px);
         break;
     }
-    case C_TEXFREE: if (tex_name[c->id]) { if (!is_hi(tex_name[c->id])) glDeleteTextures(1, &tex_name[c->id]); tex_name[c->id] = 0; tex_w[c->id] = tex_h[c->id] = 0; tp_tex = 0xffffffffu; } break;
+    case C_TEXFREE:
+#ifndef __vita__
+        sprite_forget(c->id);
+        font_link[c->id] = (FontLink){0};
+#endif
+        if (tex_name[c->id]) { if (!is_hi(tex_name[c->id])) glDeleteTextures(1, &tex_name[c->id]); tex_name[c->id] = 0; tex_w[c->id] = tex_h[c->id] = 0; tp_tex = 0xffffffffu; } break;
     case C_RTNEW: rt_new(c->id, c->w, c->h, c->id2); break;
     case C_RTFREE:
         if (rts[c->id].tex) { glDeleteTextures(1, &rts[c->id].tex); glDeleteRenderbuffers(1, &rts[c->id].depth); glDeleteFramebuffers(1, &rts[c->id].fbo); tp_tex = 0xffffffffu; }
@@ -1397,6 +1576,7 @@ static int headless;
 static void *render_main(void *arg) {
     { extern void k_cores_join(int); k_cores_join(0); }
 #ifndef __vita__
+    sprite_sync();
     if (getenv("CON_VITAZ")) { vs_src = vs_src_vz; zf[2] = GL_LEQUAL; zf[3] = GL_LESS; Z_CLEAR = 1; }
 #endif
     (void)arg;

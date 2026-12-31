@@ -18,6 +18,9 @@
 #endif
 #include <math.h>
 
+#ifndef __vita__
+int pc_hd_override;
+#endif
 PcCfg pc_cfg; volatile int pc_bind, pc_apply, pc_play, pc_focused; int pc_desk_w = 1280, pc_desk_h = 720;
 const char *const pc_mode[PM_N] = {"Window", "Borderless Window", "Borderless Full Screen", "Full Screen"}; static const char *const mode_id[PM_N] = {"window", "borderless_window", "borderless_fullscreen", "fullscreen"};
 extern unsigned long long hw_frames;
@@ -57,12 +60,19 @@ void pc_defaults(void) { memcpy(pc_cfg.key, def, sizeof def); pc_cfg.mouse = 5; 
 #define FILE_ "settings.txt"
 static void clampcfg(void) { if (pc_cfg.w < 640) pc_cfg.w = 640; if (pc_cfg.h < 360) pc_cfg.h = 360; if (pc_cfg.w > 15360) pc_cfg.w = 15360; if (pc_cfg.h > 4320) pc_cfg.h = 4320; if (pc_cfg.mouse < 0 || pc_cfg.mouse > 10) pc_cfg.mouse = 5; if (pc_cfg.scale < 1 || pc_cfg.scale > 4) pc_cfg.scale = 1; if (pc_cfg.fps < 0) pc_cfg.fps = 60; if (pc_cfg.fps > 1000) pc_cfg.fps = 1000; if (pc_cfg.fps) { if (pc_cfg.fps < 45) pc_cfg.fps = 30; else if (pc_cfg.fps < 60) pc_cfg.fps = 60; } }
 void pc_load(void) {
+#ifndef __vita__
+    pc_hd_override = getenv("CON_NOSPRITEHD") || getenv("CON_NOSMOOTH");
+    pc_set_hd_sprites(1);
+#endif
     pc_defaults(); pc_cfg.full = PM_BORDERLESS; pc_cfg.fps = 60; pc_cfg.vsync = 0; pc_cfg.scale = 1; pc_cfg.w = pc_desk_w; pc_cfg.h = pc_desk_h;
     FILE *f = fopen(FILE_, "r"); char l[128]; int isnew = !f;
     while (f && fgets(l, sizeof l, f)) {
         char *v = strchr(l, '='); if (l[0] == '#' || !v) continue;
         *v++ = 0; v[strcspn(v, "\r\n")] = 0;
         if (!strcmp(l, "resolution")) { int w, h; if (sscanf(v, "%dx%d", &w, &h) == 2) { pc_cfg.w = w; pc_cfg.h = h; } }
+#ifndef __vita__
+        else if (!strcmp(l, "hd_sprites")) pc_set_hd_sprites(strcmp(v, "0") != 0);
+#endif
         else if (!strcmp(l, "display")) { for (int i = 0; i < PM_N; i++) if (!strcmp(v, mode_id[i])) pc_cfg.full = i; } else if (!strcmp(l, "internal_resolution")) pc_cfg.scale = atoi(v); else if (!strcmp(l, "fps_cap")) pc_cfg.fps = atoi(v); else if (!strcmp(l, "vsync")) pc_cfg.vsync = atoi(v) != 0; else if (!strcmp(l, "mouse_speed")) pc_cfg.mouse = atoi(v);
         else for (int i = 0; i < A_N; i++) if (!strcmp(l, act_id[i])) { int k = key_of(v); if (k >= 0) pc_cfg.key[i] = (uint16_t)k; }
     }
@@ -74,6 +84,9 @@ void pc_save(void) {
     FILE *f = fopen(FILE_, "w"); if (!f) return;
     fprintf(f, "# Champions of Norrath, PC version. All of this can be set in the game: Options -> PC Settings...\n# resolution: any size; the picture takes its shape, from 4:3 up\nresolution=%dx%d\n# display: window, borderless_window, borderless_fullscreen, fullscreen\ndisplay=%s\n# internal_resolution: 1 to 4: the picture is drawn that many times finer than it is shown (smoother edges, more work for the graphics card)\ninternal_resolution=%d\n# fps_cap: 30, 60 or more; 0: no limit. The game itself always runs at the same speed\nfps_cap=%d\nvsync=%d\nmouse_speed=%d\n",
             pc_cfg.w, pc_cfg.h, mode_id[pc_cfg.full], pc_cfg.scale, pc_cfg.fps, pc_cfg.vsync, pc_cfg.mouse);
+#ifndef __vita__
+    fprintf(f, "hd_sprites=%d\n", pc_hd_sprites());
+#endif
     for (int i = 0; i < A_N; i++) fprintf(f, "%s=%s\n", act_id[i], pc_keyname(pc_cfg.key[i]));
     fclose(f);
 }
