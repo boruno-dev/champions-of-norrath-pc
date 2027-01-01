@@ -1,5 +1,9 @@
 # Changelog
 
+## 1 January 2027
+
+- **Dates of saves:** the list of saves shows when each one was made. Before, every save had the present date and time.
+
 ## 31 December 2026
 
 - **Even frame pacing on Windows** ([#3](https://github.com/boruno-dev/champions-of-norrath-pc/pull/3)). Windows often woke the game several milliseconds late, so pictures came unevenly even at 60 a second. In a comparison on one PC with a limit of 60, about one picture in eight came late (more than 25 ms after the one before); now none did.

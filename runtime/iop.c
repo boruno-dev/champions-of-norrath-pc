@@ -7,6 +7,9 @@
 #include <stdlib.h>
 #include <ctype.h>
 #include <time.h>
+#ifdef __vita__
+#include <psp2/rtc.h>
+#endif
 #include "kernel.h"
 
 #define A0 ((uint32_t)c->r[4])
@@ -636,8 +639,18 @@ void hle_sceCdReadIOPm(R5900 *c) {
     cd_done(c, 1);
     RET(ok);
 }
+/* The time as the player's clock shows it. The Vita's C library knows no time zone: localtime gives world time there, the system has the zone */
+static struct tm local_tm(time_t t) {
+    struct tm r = *localtime(&t);
+#ifdef __vita__
+    SceDateTime d; SceRtcTick u, l; u.tick = (SceUInt64)t * 1000000u + 62135596800000000ull;      /* microseconds since the year 1 (Vita3K's sceRtcSetTime_t overflows) */
+    if (sceRtcConvertUtcToLocalTime(&u, &l) >= 0 && sceRtcSetTick(&d, &l) >= 0) {
+        r.tm_year = d.year - 1900; r.tm_mon = d.month - 1; r.tm_mday = d.day; r.tm_hour = d.hour; r.tm_min = d.minute; r.tm_sec = d.second; }
+#endif
+    return r;
+}
 void hle_sceCdReadClock(R5900 *c) {
-    time_t t = time(0); struct tm *tm = localtime(&t);
+    struct tm now = local_tm(time(0)), *tm = &now;
 #define BCD(x) (uint8_t)(((x) / 10) << 4 | ((x) % 10))
     uint8_t v[8] = {0, BCD(tm->tm_sec), BCD(tm->tm_min), BCD(tm->tm_hour), 0, BCD(tm->tm_mday), BCD(tm->tm_mon + 1), BCD(tm->tm_year % 100)};
     ee_write(c, A0, v, 8);
@@ -1076,8 +1089,8 @@ static int wild(const char *p, const char *s) {
     if (*s && (*p == '?' || toupper((unsigned char)*p) == toupper((unsigned char)*s))) return wild(p + 1, s + 1);
     return 0;
 }
-static void mc_entry(R5900 *c, uint32_t at, const char *name, uint32_t size, int dir) {
-    time_t t = time(0); struct tm *tm = localtime(&t);
+static void mc_entry(R5900 *c, uint32_t at, const char *name, uint32_t size, int dir, time_t t) {      /* t: when it was written; the game shows it beside the save */
+    struct tm wr = local_tm(t), *tm = &wr;
     uint8_t e[64] = {0};
     uint8_t dt[8] = {0, (uint8_t)tm->tm_sec, (uint8_t)tm->tm_min, (uint8_t)tm->tm_hour, (uint8_t)tm->tm_mday, (uint8_t)(tm->tm_mon + 1),
                      (uint8_t)((tm->tm_year + 1900) & 0xff), (uint8_t)((tm->tm_year + 1900) >> 8)};
@@ -1102,7 +1115,7 @@ void hle_sceMcGetDir(R5900 *c) {                  /* (port, slot, pattern, mode,
     int sub = strcmp(dirp, MC_ROOT) != 0;
     struct dirent *de;
     for (int k = 0; sub && k < 2 && (uint32_t)n < maxent; k++)   /* PS2 folders list . and ..; the Vita's readdir omits them */
-        if (wild(mask, k ? ".." : ".")) mc_entry(c, table + 64 * n++, k ? ".." : ".", 0, 1);
+        if (wild(mask, k ? ".." : ".")) mc_entry(c, table + 64 * n++, k ? ".." : ".", 0, 1, time(0));
     while ((de = readdir(d)) && (uint32_t)n < maxent) {
         if (!strcmp(de->d_name, ".") || !strcmp(de->d_name, "..")) continue;
         if (!wild(mask, de->d_name)) continue;
@@ -1110,7 +1123,7 @@ void hle_sceMcGetDir(R5900 *c) {                  /* (port, slot, pattern, mode,
         snprintf(fp, sizeof fp, "%s/%s", dirp, de->d_name);
         if (stat(fp, &st)) { if (k_verbose) fprintf(stderr, "[iop] memory card stat %s failed\n", fp); continue; }
         if (k_verbose) fprintf(stderr, "[iop] memory card entry %s %d\n", de->d_name, (int)st.st_size);
-        mc_entry(c, table + 64 * n, de->d_name, S_ISDIR(st.st_mode) ? 0 : (uint32_t)st.st_size, S_ISDIR(st.st_mode));
+        mc_entry(c, table + 64 * n, de->d_name, S_ISDIR(st.st_mode) ? 0 : (uint32_t)st.st_size, S_ISDIR(st.st_mode), st.st_mtime);
         n++;
     }
     closedir(d);
